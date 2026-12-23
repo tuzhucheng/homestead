@@ -9,7 +9,15 @@ cpu = ["torch==2.16.0; sys_platform == 'linux'"]
 cuda = ["torch==2.16.0; sys_platform == 'linux'"]
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = [
+    "pyrefly",
+    "pyrefly-torch-stubs",
+    "pytest",
+    "ruff",
+]
+
+[tool.pyrefly]
+project-includes = ["**/*.py", "**/*.pyi"]
 
 [tool.uv]
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]

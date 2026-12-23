@@ -12,3 +12,9 @@ uv sync --extra cuda
 # Linux CPU or macOS. Apple Silicon supports GPU acceleration via MPS.
 uv sync --extra cpu
 ```
+
+## Type and tensor shape checks
+
+```shell
+uv run --no-sync pyrefly check
+```

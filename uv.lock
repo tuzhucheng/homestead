@@ -24,30 +24,30 @@ wheels = [
 
 [package.optional-dependencies]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda'" },
 ]
 
 [[package]]
@@ -86,6 +86,8 @@ cuda = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "pyrefly" },
+    { name = "pyrefly-torch-stubs" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -100,6 +102,8 @@ provides-extras = ["cpu", "cuda"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "pyrefly" },
+    { name = "pyrefly-torch-stubs" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -118,7 +122,7 @@ name = "jinja2"
 version = "3.1.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "markupsafe", marker = "sys_platform != 'linux' or extra == 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cuda'" },
+    { name = "markupsafe" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/df/bf/f7da0350254c0ed7c72f3e33cef02e048281fec7ecec5f032d4aac52226b/jinja2-3.1.6.tar.gz", hash = "sha256:0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d", size = 245115, upload-time = "2025-03-05T20:05:02.478Z" }
 wheels = [
@@ -183,7 +187,7 @@ name = "nvidia-cublas"
 version = "13.4.3.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/87/a1/539b16c54e3f0d15e4739ac4e2855fe022b370d963dd1e3264992353e5d9/nvidia_cublas-13.4.3.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:6dcd22a3f6e7feaef1a22bfa98faa101c85673b4986926064f1c220437ea038e", size = 513053856, upload-time = "2026-10-28T16:04:38.534Z" },
@@ -231,7 +235,7 @@ name = "nvidia-cudnn-cu13"
 version = "9.28.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-cublas", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/08/b2/e50ec98e7d746d194aafab84dfb5a49b29ba1934441ddc613833ea0bdac7/nvidia_cudnn_cu13-9.28.1.4-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:759b6a4919951ed8ec603dec97b96f6a6396c8269b95b3d345526e2471fb433d", size = 597008823, upload-time = "2026-11-06T21:49:26.555Z" },
@@ -243,7 +247,7 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
@@ -264,9 +268,9 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cusparse", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-nvjitlink", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-cublas", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-cusparse", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
@@ -278,7 +282,7 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
@@ -317,7 +321,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-cuda-cccl", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/a3/a17ee2e50d4cdf0a18716d8ded8be8248430f768c87f6807d431681645c2/nvidia_nvshmem_cu13-3.8.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:8120175024f52a64323cfc5d645e95ac7345f1ee243a998d140ce19163285294", size = 181881399, upload-time = "2026-09-22T19:28:14.298Z" },
@@ -358,6 +362,47 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/79/ed/5d12f19e8ad5e6a2ba0e1e10cdb1de6ee77a266065dc893645412aeb82bc/pygments-2.21.1.tar.gz", hash = "sha256:53c6f74de0141a082ac434e208b3f467b4698804b75b40e5e1570f331b04243d", size = 5025033, upload-time = "2026-12-22T15:22:01.358Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1e/69/7571ad1e4f4bc84a53d917d18e4cf0b75c2c71b2ee5baeb44637a91c47f6/pygments-2.21.1-py3-none-any.whl", hash = "sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6", size = 1256096, upload-time = "2026-12-22T15:21:59.604Z" },
+]
+
+[[package]]
+name = "pyrefly"
+version = "1.5.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/cd/41/249584e4e2ccb0d0ac2258d1aa14a62ee8f3c1b29fd2c0b5ed50a77001e4/pyrefly-1.5.3.tar.gz", hash = "sha256:c4d1b56227559f45424cd6765da155556468989c040d5a49a282ac23e2f73612", size = 7749494, upload-time = "2026-12-08T22:14:01.217Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e5/77/9fc64a0fc287ce5fbd4f41fb4a281f996cb6dabf5780e614e6d342ce4d9e/pyrefly-1.5.3-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:906d8eef3c02c3b0663755208acf60ef289a5191d7cadfc77e06b88f580fa65d", size = 16723119, upload-time = "2026-12-08T22:13:31.052Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/f3/a73b59215bfce2013b620aaa421f8c87dd5fcb91a3e5a9edfe47ff73751b/pyrefly-1.5.3-py3-none-macosx_11_0_arm64.whl", hash = "sha256:7851870a932bac8d3db37ffc3da56ed3a817c9a577bbb3cd6a36d1ec3687b116", size = 16172946, upload-time = "2026-12-08T22:13:33.787Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/05/34e2c9c49a33810cf34a36d6a2160a54243ca3fd242824ced649eb4ef7ef/pyrefly-1.5.3-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ab1da13f0d66deea53fec30bdf5c03de6f5e3be3f9c077ac872f6abb3c6e1e0", size = 16540444, upload-time = "2026-12-08T22:13:36.068Z" },
+    { url = "https://files.pythonhosted.org/packages/b1/b6/98520c6cf937a1027e94e5acd290626e49cc8a19b8a806249ff2217f3b3f/pyrefly-1.5.3-py3-none-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:8d9d3a382be3fb1b8ee848b478060deff54535e3e14361af17f6f16180d31d98", size = 17167316, upload-time = "2026-12-08T22:13:38.467Z" },
+    { url = "https://files.pythonhosted.org/packages/74/b9/279c3c40abacd2c37d42009f33b048b68bc95030fee8ecc36beadf4f153e/pyrefly-1.5.3-py3-none-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:7ded0a0a4250291294d16d4225e8174e9a8a9bb29138a3f525196af164b0f41b", size = 18299435, upload-time = "2026-12-08T22:13:40.905Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/25/a9b522cd890283767b4c19c3a4ecb4edb5954c7011b5090a932c19da97ae/pyrefly-1.5.3-py3-none-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:e830cf67e7be15bb5f7a055738187f8b3341c6240c659b2d7ae98ea8797f3268", size = 18266484, upload-time = "2026-12-08T22:13:43.564Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/2e/d210f13b876f9331754decc79737795a9079dfc5e57ed186ea7a63885302/pyrefly-1.5.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:207bd2875664e8c124c6dad1d1b5dbba2455b5a3e66a88aa615ff80ef7d22ed6", size = 17510116, upload-time = "2026-12-08T22:13:45.991Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/e8/6a95be77a8a518942367e363dd25b72a33d3a58b1ec6640a01d9dfd081e3/pyrefly-1.5.3-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:b994bf9150c8c58e83e9db77b8e3d4e1bf575a44685c2244ed27c80680680952", size = 16785892, upload-time = "2026-12-08T22:13:48.743Z" },
+    { url = "https://files.pythonhosted.org/packages/de/9c/22f2635174186db81fb9e005cdc20054ff7e5e156b10d43857d1538a04ab/pyrefly-1.5.3-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:e36ce20f738b7a05636ad882ff09ec13cba34721fd2f2ab99be73e2d1e28311c", size = 17607899, upload-time = "2026-12-08T22:13:51.462Z" },
+]
+
+[[package]]
+name = "pyrefly-shape-extensions"
+version = "1.5.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9a/78/37e8283d26055b7dd9b413a1a27c139fc0fcdd818e7ed43fb9307328e752/pyrefly_shape_extensions-1.5.3.tar.gz", hash = "sha256:dac4847b48669e5f219eff70a37aac43b44e741644330f2210ec071158381044", size = 15000, upload-time = "2026-12-08T21:06:18.785Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c2/bc/6378bd4d433ca27ffae7d4f4577da13b808a45521059212acf1ac5b55f9e/pyrefly_shape_extensions-1.5.3-py3-none-any.whl", hash = "sha256:78bcdbe5dcb147ba0d7d6205f7429720ecd05fd6fc47ecf664360d364da4c54a", size = 17853, upload-time = "2026-12-08T21:06:13.724Z" },
+]
+
+[[package]]
+name = "pyrefly-torch-stubs"
+version = "1.5.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyrefly-shape-extensions" },
+    { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "torch", version = "2.16.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f8/fa/d39ae7da3b8244acd29d6ead2e281e818fe1ef62af8b8be21a47fcc63582/pyrefly_torch_stubs-1.5.3.tar.gz", hash = "sha256:f5ff1c64fc0c80133f20b9d07236fbbdef511b0dc1e1722ad557c0837d419ea0", size = 71658, upload-time = "2026-12-08T21:06:19.588Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e1/b9/4e79c0890c32d0dc8e402e83e7c64e8c1549db0df14def173b7a9d8579d5/pyrefly_torch_stubs-1.5.3-py3-none-any.whl", hash = "sha256:bd1d87a080213ebe77e1970ed89ba9134b9bb7f1fd98b43513a1a479e046b5b2", size = 81489, upload-time = "2026-12-08T21:06:14.813Z" },
 ]
 
 [[package]]
@@ -411,7 +456,7 @@ name = "sympy"
 version = "1.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mpmath", marker = "sys_platform != 'linux' or extra == 'extra-9-homestead-cpu' or extra == 'extra-9-homestead-cuda'" },
+    { name = "mpmath" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/83/d3/803453b36afefb7c2bb238361cd4ae6125a569b4db67cd9e79846ba2d68c/sympy-1.14.0.tar.gz", hash = "sha256:d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517", size = 7793921, upload-time = "2025-04-27T18:05:01.611Z" }
 wheels = [
@@ -423,20 +468,33 @@ name = "torch"
 version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
+    "sys_platform == 'linux'",
     "sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock" },
-    { name = "fsspec" },
-    { name = "jinja2" },
-    { name = "networkx" },
-    { name = "setuptools" },
-    { name = "sympy" },
-    { name = "typing-extensions" },
+    { name = "cuda-toolkit", extra = ["cudart", "cufft", "cufile", "cupti", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "filelock", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "fsspec", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "jinja2", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "networkx", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-cublas", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-cusolver", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "setuptools", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "sympy", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "triton", marker = "(sys_platform == 'linux' and extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "typing-extensions", marker = "sys_platform != 'linux' or (extra != 'extra-9-homestead-cpu' and extra != 'extra-9-homestead-cuda') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/17/38/2059c338f4c927351b0623b6a75043933d5b4df4153dc3ffd6958095972f/torch-2.16.0-cp315-cp315-macosx_14_0_arm64.whl", hash = "sha256:56342f9611826f0cc7120ce66c4b6aae5caec23bf67a35bf3b787473731ba6ac", size = 125024923, upload-time = "2026-12-17T15:33:32.409Z" },
+    { url = "https://files.pythonhosted.org/packages/91/64/a696b5e3188f0c4fb605f62b53d858e673f02151472d20a1bec793533504/torch-2.16.0-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:bde52ca020eab0733c93d94d1a3cff4b6193288f4b4536fc6204486170d912c0", size = 490846535, upload-time = "2026-12-17T15:33:46.234Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/c8/82e5e0340c998a438166f3daaa5e865c593cb6632623f06bba0ccf76bdf8/torch-2.16.0-cp315-cp315-manylinux_2_28_x86_64.whl", hash = "sha256:40e753f4dd3c83f6b7cc4576f579c33e90704a94773f8df5594e946aab322eda", size = 547198097, upload-time = "2026-12-17T15:34:07.035Z" },
     { url = "https://files.pythonhosted.org/packages/cd/dd/9efa479afb61db5c4de19d8d9d5b61e5fe53582351a40ebfbae2534c274b/torch-2.16.0-cp315-cp315t-macosx_14_0_arm64.whl", hash = "sha256:d111534326802ae39813c473a9894e77e50617d09b8fd65f04977c625c27d6e0", size = 125355276, upload-time = "2026-12-17T15:34:23.496Z" },
+    { url = "https://files.pythonhosted.org/packages/bd/af/75b0f2c4a2465736bc8d1e4474889f7ea8952d46068391b1d4d229f4f0d9/torch-2.16.0-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:76ccd105034ed379aac8c5ea1b83b5597a11e5e3db369e9bba55ffe02fbf0d56", size = 490031567, upload-time = "2026-12-17T15:34:34.788Z" },
+    { url = "https://files.pythonhosted.org/packages/61/b9/bf3187457ed4fed09636bf2b8433262a961662e0203d14461342e58be2b8/torch-2.16.0-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:68108c46d5c4bbbfb87c83857f67faabb0ec202500dcb3c2941116579c64b860", size = 546376488, upload-time = "2026-12-17T15:34:54.306Z" },
 ]
 
 [[package]]
@@ -447,13 +505,13 @@ resolution-markers = [
     "sys_platform == 'linux'",
 ]
 dependencies = [
-    { name = "filelock", marker = "sys_platform == 'linux'" },
-    { name = "fsspec", marker = "sys_platform == 'linux'" },
-    { name = "jinja2", marker = "sys_platform == 'linux'" },
-    { name = "networkx", marker = "sys_platform == 'linux'" },
-    { name = "setuptools", marker = "sys_platform == 'linux'" },
-    { name = "sympy", marker = "sys_platform == 'linux'" },
-    { name = "typing-extensions", marker = "sys_platform == 'linux'" },
+    { name = "filelock", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "fsspec", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "jinja2", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "networkx", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "setuptools", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "sympy", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "typing-extensions", marker = "(sys_platform == 'linux' and extra == 'extra-9-homestead-cpu') or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:7be3ae781359c891b7a4c9566c0e623de8bc6d98817e67a8a0dfc2a39a7cd000", upload-time = "2026-12-16T14:44:19Z" },
@@ -471,20 +529,20 @@ resolution-markers = [
 ]
 dependencies = [
     { name = "cuda-toolkit", extra = ["cudart", "cufft", "cufile", "cupti", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
-    { name = "filelock", marker = "sys_platform == 'linux'" },
-    { name = "fsspec", marker = "sys_platform == 'linux'" },
-    { name = "jinja2", marker = "sys_platform == 'linux'" },
-    { name = "networkx", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cublas", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cudnn-cu13", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cusolver", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cusparselt-cu13", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-nccl-cu13", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-nvshmem-cu13", marker = "sys_platform == 'linux'" },
-    { name = "setuptools", marker = "sys_platform == 'linux'" },
-    { name = "sympy", marker = "sys_platform == 'linux'" },
-    { name = "triton", marker = "sys_platform == 'linux'" },
-    { name = "typing-extensions", marker = "sys_platform == 'linux'" },
+    { name = "filelock", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "fsspec", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "jinja2", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "networkx", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-cublas", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-cusolver", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "setuptools", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "sympy", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "triton", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
+    { name = "typing-extensions", marker = "(sys_platform == 'linux' or extra == 'extra-9-homestead-cpu') and extra == 'extra-9-homestead-cuda'" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cu132/torch-2.16.0%2Bcu132-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:f1bd2f3fd6c37fdffec2e824e70e94756cdcc5486bc3a2617bbb15477444c735", upload-time = "2026-12-16T14:51:52Z" },
