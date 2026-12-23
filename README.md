@@ -15,6 +15,8 @@ uv sync --extra cpu
 
 ## Type and tensor shape checks
 
+We use Pyrefly for tensor shape checking. See a getting started guide [here](https://pyrefly.org/en/docs/tensor-shapes-setup), a tutorial [here](https://pyrefly.org/en/docs/tensor-shapes-tutorial-basics), and a YouTube talk at SF Python [here](https://youtu.be/1aziWccIun0?si=GC9HFFAejfomBPZJ&t=323).
+
 ```shell
 uv run --no-sync pyrefly check
 ```
