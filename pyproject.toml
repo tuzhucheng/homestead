@@ -2,7 +2,10 @@
 name = "homestead"
 version = "0.1.0"
 requires-python = ">=3.15,<3.16"
-dependencies = ["torch==2.16.0; sys_platform == 'darwin'"]
+dependencies = [
+    "einops>=0.8.2",
+    "torch==2.16.0; sys_platform == 'darwin'",
+]
 
 [project.optional-dependencies]
 cpu = ["torch==2.16.0; sys_platform == 'linux'"]
