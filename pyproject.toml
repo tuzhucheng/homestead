@@ -1,0 +1,39 @@
+[project]
+name = "homestead"
+version = "0.1.0"
+requires-python = ">=3.15,<3.16"
+dependencies = ["torch==2.16.0; sys_platform == 'darwin'"]
+
+[project.optional-dependencies]
+cpu = ["torch==2.16.0; sys_platform == 'linux'"]
+cuda = ["torch==2.16.0; sys_platform == 'linux'"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+conflicts = [[{ extra = "cuda" }, { extra = "cpu" }]]
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux'" },
+    { index = "pytorch-cu132", extra = "cuda", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
