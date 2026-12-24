@@ -15,6 +15,19 @@ conflicts = [[
 ]]
 
 [[package]]
+name = "configgle"
+version = "1.4.11"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "treekle", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "typing-extensions", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9c/d7/a7785d802f5333695dc6060f53187b1f27f81d957e214f8b06b5c8217ab4/configgle-1.4.11.tar.gz", hash = "sha256:5d21e7d9d9003de1b1c6bd7193bb306dcba0061d6996a30dd28f5f0c74bf6b06", size = 429952, upload-time = "2026-12-23T03:14:20.591Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/84/3ba1a20b3bf7c3477859aa9aeeaed7b81447fbb4c96ecc4a8f93bb59cf67/configgle-1.4.11-py3-none-any.whl", hash = "sha256:3d6beb22334e598917b6505233fc95f7a4fe72f9183fb46304a680d935851a7a", size = 94171, upload-time = "2026-12-23T03:14:18.752Z" },
+]
+
+[[package]]
 name = "cuda-toolkit"
 version = "13.2.2"
 source = { registry = "https://pypi.org/simple" }
@@ -82,6 +95,7 @@ name = "homestead"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "configgle", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
     { name = "einops", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
     { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
@@ -104,6 +118,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "configgle", specifier = ">=1.4.11" },
     { name = "einops", specifier = ">=0.8.2" },
     { name = "torch", marker = "sys_platform == 'darwin'", specifier = "==2.16.0" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'cpu'", specifier = "==2.16.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "homestead", extra = "cpu" } },
@@ -594,6 +609,15 @@ wheels = [
     { url = "https://download-r2.pytorch.org/whl/cu132/torch-2.16.0%2Bcu132-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:37b222a32f0875114933b0664cc957e29fd01e8a5d1d130733a5d9589dfb5492", upload-time = "2026-12-16T14:53:05Z" },
     { url = "https://download-r2.pytorch.org/whl/cu132/torch-2.16.0%2Bcu132-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:f5d69895cab372f9d9f648838d85562614c4569a3ad1049b35db0994421768fc", upload-time = "2026-12-16T14:53:28Z" },
     { url = "https://download-r2.pytorch.org/whl/cu132/torch-2.16.0%2Bcu132-cp315-cp315t-win_amd64.whl", hash = "sha256:d1b34b9442ff7feb3f261d65ca278dfb232d7692b9ca9aa5d473f8d5a2a04e8e", upload-time = "2026-12-16T14:53:52Z" },
+]
+
+[[package]]
+name = "treekle"
+version = "0.4.17"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/56/fe/e2d3474822604c9a7fb58994386c85bea6f9892786eb81cc1cdcd3e67327/treekle-0.4.17.tar.gz", hash = "sha256:c4804686cb110066daed3a4653e1480e2c793ef5234fb992e3b1105470745a2a", size = 392028, upload-time = "2026-12-23T03:09:21.381Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7f/fe/eddd6e69916da4dc8a49dfe80504b67380342871205be370ebf42261ef0b/treekle-0.4.17-py3-none-any.whl", hash = "sha256:551052a1e689076e9c9478208b27348206f03214602ee5fe3c087c3ceb124d57", size = 78523, upload-time = "2026-12-23T03:09:19.884Z" },
 ]
 
 [[package]]

@@ -3,6 +3,7 @@ name = "homestead"
 version = "0.1.0"
 requires-python = ">=3.15,<3.16"
 dependencies = [
+    "configgle>=1.4.11",
     "einops>=0.8.2",
     "torch==2.16.0; sys_platform == 'darwin'",
 ]
