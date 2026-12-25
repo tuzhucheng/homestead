@@ -6,6 +6,18 @@ from torch import Tensor, nn
 
 
 class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
+    """Multi-head attention layer.
+
+    For dimension annotations, we follow the conventions of the JAX [How to Scale Your Model guide](https://jax-ml.github.io/scaling-book/transformers/#transformer-accounting).
+    B = batch.
+    T = sequence length.
+    D = d_model, embedding dimension.
+    H = attention head dimension.
+    N = number of query heads.
+    K = number of key / value heads.
+    G = q heads per kv head = N // K.
+    """
+
     class Config[ModelDim: IntVar, NumHeads: IntVar](Fig):
         d_model: Int[ModelDim]
         num_heads: Int[NumHeads]
@@ -29,31 +41,42 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
     def forward[B: IntTuple, T: IntVar](
         self, x: Tensor[[*Elements[B], T, D]], is_causal: bool = True
     ) -> Tensor[[*Elements[B], T, D]]:
+        # TODO(michael): Support MQA / GQA.
+        # [... T, 3*D].
         qkv_out = self.qkv_fused(x)
-        # Although we can use something like `torch.tensor_split`, we use Tensor.narrow() to give the correct hints to pyrefly.
+        # Although we can use something like torch.tensor_split, we use Tensor.narrow() to give the correct hints to pyrefly.
+        # [... T, D].
         Q = qkv_out.narrow(dim=-1, start=0, length=self.config.d_model)
+        # [... T, D].
         K = qkv_out.narrow(
             dim=-1, start=self.config.d_model, length=self.config.d_model
         )
+        # [... T, D].
         V = qkv_out.narrow(
             dim=-1, start=2 * self.config.d_model, length=self.config.d_model
         )
+        # [... N, T, H].
         Q = rearrange(
             Q,
             "... t (n h) -> ... n t h",
             h=self.d_k,
         )
+        # [... N, T, H].
         K = rearrange(
             K,
             "... t (n h) -> ... n t h",
             h=self.d_k,
         )
+        # [... N, T, H].
         V = rearrange(
             V,
             "... t (n h) -> ... n t h",
             h=self.d_k,
         )
+        # [... N, T, H].
         attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)
+        # [... T, D].
         attn = rearrange(attn, "... n t h -> ... t (n h)", h=self.d_k)
+        # [... T, D].
         out = self.out_proj(attn)
         return out
