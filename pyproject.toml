@@ -5,6 +5,7 @@ requires-python = ">=3.15,<3.16"
 dependencies = [
     "configgle>=1.4.11",
     "einops>=0.8.2",
+    "pyrefly-einops-stubs>=1.5.3",
     "torch==2.16.0; sys_platform == 'darwin'",
 ]
 

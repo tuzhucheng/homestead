@@ -97,6 +97,7 @@ source = { editable = "." }
 dependencies = [
     { name = "configgle", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
     { name = "einops", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+    { name = "pyrefly-einops-stubs", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
     { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
 ]
 
@@ -120,6 +121,7 @@ dev = [
 requires-dist = [
     { name = "configgle", specifier = ">=1.4.11" },
     { name = "einops", specifier = ">=0.8.2" },
+    { name = "pyrefly-einops-stubs", specifier = ">=1.5.3" },
     { name = "torch", marker = "sys_platform == 'darwin'", specifier = "==2.16.0" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'cpu'", specifier = "==2.16.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "homestead", extra = "cpu" } },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = "==2.16.0", index = "https://download.pytorch.org/whl/cu132", conflict = { package = "homestead", extra = "cuda" } },
@@ -430,6 +432,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/3e/71/c8546067b7b1041ed2f9540035e17a9dbfd30cb2943fe5b2cd5cd1be2b99/pyrefly-1.5.3-py3-none-win32.whl", hash = "sha256:fb4a33d566a6bcb577916d8867aa2401180cdadadb9768a9a86271f08d70b2a5", size = 16060648, upload-time = "2026-12-08T22:13:53.97Z" },
     { url = "https://files.pythonhosted.org/packages/29/d5/b2255f54603e6ef65fc10820c345192fc05f2b3365770c0ee9dcafc7d780/pyrefly-1.5.3-py3-none-win_amd64.whl", hash = "sha256:329ccda2802749d3cf4f5c8692bba9fed4f2a0d357fb3cec30f4643678d136ef", size = 16540544, upload-time = "2026-12-08T22:13:56.519Z" },
     { url = "https://files.pythonhosted.org/packages/86/fa/ba1eea382d59ac37884875f2a85780d955516bd1f847dbd7ae6fe694f95f/pyrefly-1.5.3-py3-none-win_arm64.whl", hash = "sha256:1d0b64b3234e708377c7adf5a6d6de723a62fb95c8c2dc01f5626f03b1202ebd", size = 15968531, upload-time = "2026-12-08T22:13:58.989Z" },
+]
+
+[[package]]
+name = "pyrefly-einops-stubs"
+version = "1.5.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyrefly-shape-extensions", marker = "sys_platform == 'darwin' or sys_platform == 'linux' or (extra == 'extra-9-homestead-cpu' and extra == 'extra-9-homestead-cuda')" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/db/e8/87ad163b50cb3740aaddbf3d8574c9fcd2e0f87164fb117a446f58dfba1d/pyrefly_einops_stubs-1.5.3.tar.gz", hash = "sha256:0fb28b9599fb312ec1fae3094ff7c42828ac2254923e43f665e84d5c09986522", size = 4329, upload-time = "2026-12-08T21:06:17.109Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/15/fb/494cd1f61deafa0f061fb13f99bd3ecd637a95d711900bceaffa50c7001b/pyrefly_einops_stubs-1.5.3-py3-none-any.whl", hash = "sha256:b3de6592eaf8115205d7d9d1fa63f536ec80f4def588940995b9e59adb26fd2f", size = 6638, upload-time = "2026-12-08T21:06:11.479Z" },
 ]
 
 [[package]]
