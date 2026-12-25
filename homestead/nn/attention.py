@@ -1,8 +1,11 @@
+import torch
 import torch.nn.functional as F
 from configgle import Fig
 from einops import rearrange
 from shape_extensions import Elements, Int, IntTuple, IntVar
 from torch import Tensor, nn
+
+from homestead.nn.rope import RoPE
 
 
 class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
@@ -21,6 +24,7 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
     class Config[ModelDim: IntVar, NumHeads: IntVar](Fig):
         d_model: Int[ModelDim]
         num_heads: Int[NumHeads]
+        rope: RoPE.Config[ModelDim // NumHeads] | None = None
 
     def __init__(self, config: Config[D, N]):
         super().__init__()
@@ -37,6 +41,8 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
             in_features=self.config.d_model, out_features=self.config.d_model
         )
         self.d_k = self.config.d_model // self.config.num_heads
+
+        self.rope = config.rope.make() if config.rope is not None else None
 
     def forward[B: IntTuple, T: IntVar](
         self, x: Tensor[[*Elements[B], T, D]], is_causal: bool = True
@@ -55,6 +61,7 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         V = qkv_out.narrow(
             dim=-1, start=2 * self.config.d_model, length=self.config.d_model
         )
+
         # [... N, T, H].
         Q = rearrange(
             Q,
@@ -73,6 +80,13 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
             "... t (n h) -> ... n t h",
             h=self.d_k,
         )
+
+        if self.rope is not None:
+            # [..., N, T, H].
+            Q = self.rope(x=Q, token_positions=torch.arange(Q.shape[-2]))
+            # [..., N, T, H].
+            K = self.rope(x=K, token_positions=torch.arange(K.shape[-2]))
+
         # [... N, T, H].
         attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)
         # [... T, D].

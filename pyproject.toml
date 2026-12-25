@@ -15,6 +15,7 @@ cuda = ["torch==2.16.0; sys_platform == 'linux'"]
 
 [dependency-groups]
 dev = [
+    "ipdb>=0.13.13",
     "pyrefly",
     "pyrefly-torch-stubs",
     "pytest",
