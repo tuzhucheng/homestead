@@ -1,0 +1,59 @@
+import torch.nn.functional as F
+from configgle import Fig
+from einops import rearrange
+from shape_extensions import Elements, Int, IntTuple, IntVar
+from torch import Tensor, nn
+
+
+class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
+    class Config[ModelDim: IntVar, NumHeads: IntVar](Fig):
+        d_model: Int[ModelDim]
+        num_heads: Int[NumHeads]
+
+    def __init__(self, config: Config[D, N]):
+        super().__init__()
+        if config.d_model % config.num_heads != 0:
+            raise ValueError(
+                f"num_heads ({config.num_heads}) must evenly divide d_model ({config.d_model})"
+            )
+
+        self.config = config
+        self.qkv_fused = nn.Linear(
+            in_features=self.config.d_model, out_features=3 * self.config.d_model
+        )
+        self.out_proj = nn.Linear(
+            in_features=self.config.d_model, out_features=self.config.d_model
+        )
+        self.d_k = self.config.d_model // self.config.num_heads
+
+    def forward[B: IntTuple, T: IntVar](
+        self, x: Tensor[[*Elements[B], T, D]], is_causal: bool = True
+    ) -> Tensor[[*Elements[B], T, D]]:
+        qkv_out = self.qkv_fused(x)
+        # Although we can use something like `torch.tensor_split`, we use Tensor.narrow() to give the correct hints to pyrefly.
+        Q = qkv_out.narrow(dim=-1, start=0, length=self.config.d_model)
+        K = qkv_out.narrow(
+            dim=-1, start=self.config.d_model, length=self.config.d_model
+        )
+        V = qkv_out.narrow(
+            dim=-1, start=2 * self.config.d_model, length=self.config.d_model
+        )
+        Q = rearrange(
+            Q,
+            "... t (n h) -> ... n t h",
+            h=self.d_k,
+        )
+        K = rearrange(
+            K,
+            "... t (n h) -> ... n t h",
+            h=self.d_k,
+        )
+        V = rearrange(
+            V,
+            "... t (n h) -> ... n t h",
+            h=self.d_k,
+        )
+        attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)
+        attn = rearrange(attn, "... n t h -> ... t (n h)", h=self.d_k)
+        out = self.out_proj(attn)
+        return out
