@@ -62,23 +62,23 @@ class RoPE[DK: IntVar](nn.Module):
         # the top element = a*cos(theta_ik) - b*sin(theta_ik)
         # the bottom element = a*sin(theta_ik) + b*cos(theta_ik)
         # We can do these in a vectorized way and combine the results - all odd positions are a, all even positions are b.
-        # [..., seq_len, num_pairs].
+        # [..., T, num_pairs].
         a = x[..., 0::2].narrow(dim=-1, start=0, length=self.num_pairs)
-        # [..., seq_len, num_pairs].
+        # [..., T, num_pairs].
         b = x[..., 1::2]
 
-        # [..., seq_len, num_pairs].
+        # [..., T, num_pairs].
         sin: Tensor[[*Elements[B], T, DK // 2]] = self.sin_ik[token_positions]
         cos: Tensor[[*Elements[B], T, DK // 2]] = self.cos_ik[token_positions]
 
-        # [..., seq_len, num_pairs].
+        # [..., T, num_pairs].
         top_rotated = a * cos - b * sin
         bottom_rotated = a * sin + b * cos
 
-        # [..., seq_len, num_pairs, 2].
+        # [..., T, num_pairs, 2].
         paired: Tensor[[*Elements[B], T, DK // 2, 2]] = torch.stack(
             [top_rotated, bottom_rotated], dim=-1
         )
-        # [..., seq_len, d_k].
+        # [..., T, d_k].
         x = paired.flatten(start_dim=-2)
         return x
