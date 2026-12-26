@@ -2,7 +2,7 @@ from configgle import Fig, Makeable
 from shape_extensions import IntVar
 from torch import Tensor, nn
 
-from homestead.nn.attention import MultiHeadAttention
+from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
 from homestead.nn.types import Normalization
 
@@ -39,9 +39,20 @@ class TransformerBlock[D: IntVar, N: IntVar, F: IntVar](nn.Module):
         self.ln1 = config.layer_norm.make()
         self.ln2 = config.layer_norm.make()
 
-    def forward[B: IntVar, T: IntVar](self, x: Tensor[[B, T, D]]) -> Tensor[[B, T, D]]:
+    def forward[B: IntVar, T: IntVar](
+        self, x: Tensor[[B, T, D]], *, value_embedding: Tensor[[B, T, D]] | None = None
+    ) -> Tensor[[B, T, D]]:
         # Currently just support pre-norm transformer.
-        x = x + self.attention(self.ln1(x))
+        normed = self.ln1(x)
+        if value_embedding is None:
+            attention_output = self.attention(normed)
+        else:
+            if not isinstance(self.attention, AttentionWithGatedValueEmbeddings):
+                raise ValueError(
+                    "value_embedding requires AttentionWithGatedValueEmbeddings."
+                )
+            attention_output = self.attention(normed, value_embedding=value_embedding)
+        x = x + attention_output
         x = x + self.mlp(self.ln2(x))
         return x
 

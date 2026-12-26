@@ -3,7 +3,7 @@ import torch.nn.functional as F
 from configgle import InlineConfig, PartialConfig
 from torch import nn
 
-from homestead.nn.attention import MultiHeadAttention
+from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
 from homestead.nn.transformer import DecoderOnlyLM, TransformerBlock
 
@@ -55,6 +55,28 @@ def test_transformer_block_matches_pytorch_causal_pre_norm():
     causal_mask = nn.Transformer.generate_square_subsequent_mask(x.shape[1])
     expected = reference(x, src_mask=causal_mask, is_causal=True)
     torch.testing.assert_close(block(x), expected)
+
+
+@torch.no_grad()
+def test_transformer_block_forwards_value_embeddings_to_gated_attention():
+    config = TransformerBlock.Config(
+        attention=AttentionWithGatedValueEmbeddings.Config(
+            d_model=8, num_heads=2, value_gate_channels=3
+        ),
+        mlp=MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu)),
+        layer_norm=InlineConfig(nn.RMSNorm, 8, elementwise_affine=False),
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        block = config.make().eval()
+        x = torch.randn(2, 4, 8)
+        value_embedding = torch.randn_like(x)
+
+    assert isinstance(block.attention, AttentionWithGatedValueEmbeddings)
+    hidden = x + block.attention(block.ln1(x), value_embedding=value_embedding)
+    expected = hidden + block.mlp(block.ln2(hidden))
+
+    torch.testing.assert_close(block(x, value_embedding=value_embedding), expected)
 
 
 @torch.no_grad()
