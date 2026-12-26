@@ -81,6 +81,11 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
             num_layers: Number of transformer blocks.
             lm_head: Linear projection from d_model to vocab_size.
             block_overrides: Replacement block configurations keyed by layer index or slice.
+            embedding_norm: Optional normalization after token embedding.
+                References: https://x.com/zhaisf/status/1998676815771005439.
+                ModernBERT (sec 2.1.1) https://arxiv.org/pdf/2412.13663.
+            final_norm: Optional normalization before the LM head.
+                References: [GPT-2: Language Models are Unsupervised Multitask Learners sec 2.3](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf).
         """
 
         embedding: Makeable[nn.Embedding[VocabSize, ModelDim]]
@@ -90,6 +95,8 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         block_overrides: Mapping[
             ModuleListSelector, TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
         ] = field(default_factory=dict)
+        embedding_norm: Makeable[Normalization] | None = None
+        final_norm: Makeable[Normalization] | None = None
 
     def __init__(self, config: Config[V, D, N, F]):
         super().__init__()
@@ -121,14 +128,23 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
             block_overrides.get(layer_index, config.block).make()
             for layer_index in range(config.num_layers)
         )
+        self.embedding_norm = (
+            config.embedding_norm.make() if config.embedding_norm is not None else None
+        )
+        self.final_norm = (
+            config.final_norm.make() if config.final_norm is not None else None
+        )
 
     def forward[B: IntVar, T: IntVar](
         self, token_ids: Tensor[[B, T]]
     ) -> Tensor[[B, T, V]]:
         """Return logits of shape [batch, sequence, vocabulary] for batched token IDs."""
-        hidden = self._forward_blocks(
-            hidden=self.embedding(token_ids), token_ids=token_ids
-        )
+        hidden = self.embedding(token_ids)
+        if self.embedding_norm is not None:
+            hidden = self.embedding_norm(hidden)
+        hidden = self._forward_blocks(hidden=hidden, token_ids=token_ids)
+        if self.final_norm is not None:
+            hidden = self.final_norm(hidden)
         return self.lm_head(hidden)
 
     def _forward_blocks[B: IntVar, T: IntVar](

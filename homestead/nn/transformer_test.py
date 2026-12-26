@@ -121,6 +121,33 @@ def test_decoder_only_lm_stacks_blocks_and_preserves_causality():
 
 
 @torch.no_grad()
+def test_decoder_only_lm_normalizes_embeddings_and_final_hidden_states():
+    norm = InlineConfig(nn.RMSNorm, 8, elementwise_affine=False)
+    config = DecoderOnlyLM.Config(
+        embedding=InlineConfig(nn.Embedding, 17, 8),
+        block=TransformerBlock.Config(
+            attention=MultiHeadAttention.Config(d_model=8, num_heads=2),
+            mlp=MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu)),
+            layer_norm=norm,
+        ),
+        num_layers=1,
+        lm_head=InlineConfig(nn.Linear, 8, 17, bias=False),
+        embedding_norm=norm,
+        final_norm=norm,
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = config.make().eval()
+
+    tokens = torch.tensor([[1, 2, 3, 4], [5, 6, 7, 8]])
+    hidden = F.rms_norm(model.embedding(tokens), (8,))
+    hidden = model.blocks[0](hidden)
+    expected = model.lm_head(F.rms_norm(hidden, (8,)))
+
+    torch.testing.assert_close(model(tokens), expected)
+
+
+@torch.no_grad()
 def test_decoder_only_lm_routes_token_value_embeddings_to_selected_layers():
     mlp = MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu))
     norm = InlineConfig(nn.LayerNorm, 8)
