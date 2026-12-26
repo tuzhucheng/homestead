@@ -1,6 +1,6 @@
 from dataclasses import field
 
-from configgle import Fig, Makeable
+from configgle import Fig, Makeable, Makes
 from shape_extensions import IntVar
 from torch import Tensor, nn
 
@@ -120,7 +120,81 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         self, token_ids: Tensor[[B, T]]
     ) -> Tensor[[B, T, V]]:
         """Return logits of shape [batch, sequence, vocabulary] for batched token IDs."""
-        hidden = self.embedding(token_ids)
+        hidden = self._forward_blocks(
+            hidden=self.embedding(token_ids), token_ids=token_ids
+        )
+        return self.lm_head(hidden)
+
+    def _forward_blocks[B: IntVar, T: IntVar](
+        self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]] | None = None
+    ) -> Tensor[[B, T, D]]:
         for block in self.blocks:
             hidden = block(hidden)
-        return self.lm_head(hidden)
+        return hidden
+
+
+class DecoderOnlyLMWithValueEmbeddings[V: IntVar, D: IntVar, N: IntVar, F: IntVar](
+    DecoderOnlyLM[V, D, N, F]
+):
+    """A decoder with token-indexed value embeddings at selected layers.
+
+    Reference: [NanoChat table construction](https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/nanochat/gpt.py#L189-L192)
+    and [per-layer lookup](https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/nanochat/gpt.py#L499-L502).
+    """
+
+    class Config[
+        VocabSize: IntVar,
+        ModelDim: IntVar,
+        NumHeads: IntVar,
+        HiddenDim: IntVar,
+    ](
+        Makes[
+            "DecoderOnlyLMWithValueEmbeddings[VocabSize, ModelDim, NumHeads, HiddenDim]"
+        ],
+        DecoderOnlyLM.Config[VocabSize, ModelDim, NumHeads, HiddenDim],
+    ):
+        # Token-indexed tables keyed by zero-based layer index.
+        value_embeddings: dict[int, Makeable[nn.Embedding[VocabSize, ModelDim]]] = (
+            field(default_factory=dict)
+        )
+
+    def __init__(self, config: Config[V, D, N, F]):
+        super().__init__(config)
+        vocab_size, d_model = self.embedding.weight.shape
+        self.value_embeddings: nn.ModuleDict[nn.Embedding[V, D]] = nn.ModuleDict()
+        for layer_index, embedding_config in config.value_embeddings.items():
+            if not 0 <= layer_index < config.num_layers:
+                raise ValueError(
+                    f"Value embedding index {layer_index} is out of range."
+                )
+            if not isinstance(
+                self.blocks[layer_index].attention, AttentionWithGatedValueEmbeddings
+            ):
+                raise TypeError(
+                    f"Value embedding at layer {layer_index} requires "
+                    "AttentionWithGatedValueEmbeddings."
+                )
+            embedding = embedding_config.make()
+            if embedding.weight.shape != (vocab_size, d_model):
+                raise ValueError(
+                    f"Value embedding at layer {layer_index} must have shape "
+                    f"({vocab_size}, {d_model}), got {tuple(embedding.weight.shape)}."
+                )
+            self.value_embeddings[str(layer_index)] = embedding
+
+    def _forward_blocks[B: IntVar, T: IntVar](
+        self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]] | None = None
+    ) -> Tensor[[B, T, D]]:
+        value_embedding_keys = self.value_embeddings.keys()
+        if not value_embedding_keys:
+            return super()._forward_blocks(hidden=hidden)
+        if token_ids is None:
+            raise ValueError("token_ids are required for value embedding lookups.")
+        for layer_index, block in enumerate(self.blocks):
+            layer_key = str(layer_index)
+            if layer_key in value_embedding_keys:
+                value_embedding = self.value_embeddings[layer_key](token_ids)
+                hidden = block(hidden, value_embedding=value_embedding.to(hidden.dtype))
+            else:
+                hidden = block(hidden)
+        return hidden

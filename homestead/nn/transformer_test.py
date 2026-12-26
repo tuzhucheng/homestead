@@ -5,7 +5,11 @@ from torch import nn
 
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
-from homestead.nn.transformer import DecoderOnlyLM, TransformerBlock
+from homestead.nn.transformer import (
+    DecoderOnlyLM,
+    DecoderOnlyLMWithValueEmbeddings,
+    TransformerBlock,
+)
 
 
 @torch.no_grad()
@@ -116,10 +120,11 @@ def test_decoder_only_lm_stacks_blocks_and_preserves_causality():
     torch.testing.assert_close(model(changed_tokens)[:, :-1], logits[:, :-1])
 
 
-def test_decoder_only_lm_uses_block_overrides_at_selected_layers():
+@torch.no_grad()
+def test_decoder_only_lm_routes_token_value_embeddings_to_selected_layer():
     mlp = MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu))
     norm = InlineConfig(nn.LayerNorm, 8)
-    model = DecoderOnlyLM.Config(
+    config = DecoderOnlyLMWithValueEmbeddings.Config(
         embedding=InlineConfig(nn.Embedding, 17, 8),
         block=TransformerBlock.Config(
             attention=MultiHeadAttention.Config(d_model=8, num_heads=2),
@@ -137,10 +142,22 @@ def test_decoder_only_lm_uses_block_overrides_at_selected_layers():
                 layer_norm=norm,
             )
         },
-    ).make()
+        value_embeddings={1: InlineConfig(nn.Embedding, 17, 8)},
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = config.make().eval()
 
     assert [type(block.attention) for block in model.blocks] == [
         MultiHeadAttention,
         AttentionWithGatedValueEmbeddings,
         MultiHeadAttention,
     ]
+    assert list(model.value_embeddings) == ["1"]
+    tokens = torch.tensor([[1, 2, 1, 4], [5, 4, 7, 1]])
+    first, gated, last = model.blocks
+    values = model.value_embeddings["1"].weight[tokens]
+    hidden = first(model.embedding(tokens))
+    expected = model.lm_head(last(gated(hidden, value_embedding=values)))
+
+    torch.testing.assert_close(model(tokens), expected)
