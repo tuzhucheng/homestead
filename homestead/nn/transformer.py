@@ -1,15 +1,10 @@
-from typing import Protocol
-
 from configgle import Fig, Makeable
-from shape_extensions import IntTuple, IntVar
+from shape_extensions import IntVar
 from torch import Tensor, nn
 
 from homestead.nn.attention import MultiHeadAttention
 from homestead.nn.mlp import MLP
-
-
-class Normalization(Protocol):
-    def __call__[S: IntTuple](self, x: Tensor[S], /) -> Tensor[S]: ...
+from homestead.nn.types import Normalization
 
 
 class TransformerBlock[D: IntVar, N: IntVar, F: IntVar](nn.Module):

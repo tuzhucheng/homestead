@@ -1,11 +1,12 @@
 import torch
 import torch.nn.functional as F
-from configgle import Fig
+from configgle import Fig, Makeable
 from einops import rearrange
 from shape_extensions import Elements, Int, IntTuple, IntVar
 from torch import Tensor, nn
 
 from homestead.nn.rope import RoPE
+from homestead.nn.types import Normalization
 
 
 class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
@@ -25,6 +26,10 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         d_model: Int[ModelDim]
         num_heads: Int[NumHeads]
         rope: RoPE.Config[ModelDim // NumHeads] | None = None
+        use_bias: bool = False
+        # Applied independently to queries and keys over the head dimension.
+        qk_norm: Makeable[Normalization] | None = None
+        qk_scale: float = 1.0
 
     def __init__(self, config: Config[D, N]):
         super().__init__()
@@ -35,14 +40,20 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
 
         self.config = config
         self.qkv_fused = nn.Linear(
-            in_features=self.config.d_model, out_features=3 * self.config.d_model
+            in_features=config.d_model,
+            out_features=3 * config.d_model,
+            bias=config.use_bias,
         )
         self.out_proj = nn.Linear(
-            in_features=self.config.d_model, out_features=self.config.d_model
+            in_features=config.d_model,
+            out_features=config.d_model,
+            bias=config.use_bias,
         )
         self.d_k = self.config.d_model // self.config.num_heads
 
         self.rope = config.rope.make() if config.rope is not None else None
+        self.q_norm = config.qk_norm.make() if config.qk_norm is not None else None
+        self.k_norm = config.qk_norm.make() if config.qk_norm is not None else None
 
     def forward[B: IntTuple, T: IntVar](
         self, x: Tensor[[*Elements[B], T, D]], is_causal: bool = True
@@ -82,10 +93,19 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         )
 
         if self.rope is not None:
+            positions = torch.arange(x.shape[-2])
             # [..., N, T, H].
-            Q = self.rope(x=Q, token_positions=torch.arange(Q.shape[-2]))
+            Q = self.rope(x=Q, token_positions=positions)
             # [..., N, T, H].
-            K = self.rope(x=K, token_positions=torch.arange(K.shape[-2]))
+            K = self.rope(x=K, token_positions=positions)
+
+        if self.q_norm is not None:
+            Q = self.q_norm(Q)
+        if self.k_norm is not None:
+            K = self.k_norm(K)
+        if self.config.qk_scale != 1.0:
+            Q = Q * self.config.qk_scale
+            K = K * self.config.qk_scale
 
         # [... N, T, H].
         attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)

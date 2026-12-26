@@ -1,6 +1,8 @@
 import math
 
 import torch
+import torch.nn.functional as F
+from configgle import InlineConfig
 from einops import einsum, rearrange
 from torch import nn
 
@@ -9,8 +11,8 @@ from homestead.nn.rope import RoPE
 
 
 @torch.no_grad()
-def test_basic_multihead_attention_matches_pytorch() -> None:
-    config = MultiHeadAttention.Config(d_model=8, num_heads=2)
+def test_basic_multihead_attention_matches_pytorch():
+    config = MultiHeadAttention.Config(d_model=8, num_heads=2, use_bias=True)
     layer = config.make().eval()
     reference = nn.MultiheadAttention(8, 2, batch_first=True).eval()
 
@@ -25,7 +27,28 @@ def test_basic_multihead_attention_matches_pytorch() -> None:
 
 
 @torch.no_grad()
-def test_basic_multihead_attention_with_rope() -> None:
+def test_qk_layer_norm_uses_independent_parameters():
+    layer = MultiHeadAttention.Config(
+        d_model=8, num_heads=2, qk_norm=InlineConfig(nn.LayerNorm, 4)
+    ).make()
+    assert isinstance(layer.q_norm, nn.LayerNorm)
+    assert isinstance(layer.k_norm, nn.LayerNorm)
+    layer.q_norm.weight.fill_(0.5)
+    layer.k_norm.weight.fill_(1.5)
+    assert layer.q_norm.weight is not layer.k_norm.weight
+
+    x = torch.randn(2, 4, 8, generator=torch.Generator().manual_seed(42))
+    q, k, v = rearrange(layer.qkv_fused(x), "b t (qkv h d) -> qkv b h t d", qkv=3, h=2)
+    q = F.layer_norm(q, (4,), torch.full((4,), 0.5))
+    k = F.layer_norm(k, (4,), torch.full((4,), 1.5))
+    context = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+    expected = layer.out_proj(rearrange(context, "b h t d -> b t (h d)"))
+
+    torch.testing.assert_close(layer(x), expected)
+
+
+@torch.no_grad()
+def test_basic_multihead_attention_with_rope():
     config = MultiHeadAttention.Config(
         d_model=8, num_heads=2, rope=RoPE.Config(d_k=4, max_seq_len=4, theta=4.0)
     )

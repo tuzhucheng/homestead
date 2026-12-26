@@ -9,10 +9,12 @@ from homestead.nn.transformer import DecoderOnlyLM, TransformerBlock
 
 
 @torch.no_grad()
-def test_transformer_block_matches_pytorch_causal_pre_norm() -> None:
+def test_transformer_block_matches_pytorch_causal_pre_norm():
     d_model, num_heads, d_ff = 8, 2, 12
     config = TransformerBlock.Config(
-        attention=MultiHeadAttention.Config(d_model=d_model, num_heads=num_heads),
+        attention=MultiHeadAttention.Config(
+            d_model=d_model, num_heads=num_heads, use_bias=True
+        ),
         mlp=MLP.Config(
             d_model=d_model,
             d_ff=d_ff,
