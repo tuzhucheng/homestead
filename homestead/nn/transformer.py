@@ -1,3 +1,5 @@
+from dataclasses import field
+
 from configgle import Fig, Makeable
 from shape_extensions import IntVar
 from torch import Tensor, nn
@@ -70,15 +72,19 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
 
         Attributes:
             embedding: Token embedding with weights of shape [vocab_size, d_model].
-            block: Configuration used to build each transformer block independently.
+            block: Default configuration used to build each transformer block independently.
             num_layers: Number of transformer blocks.
             lm_head: Linear projection from d_model to vocab_size.
+            block_overrides: Replacement block configurations keyed by zero-based layer index.
         """
 
         embedding: Makeable[nn.Embedding[VocabSize, ModelDim]]
         block: TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
         num_layers: int
         lm_head: Makeable[nn.Linear[ModelDim, VocabSize]]
+        block_overrides: dict[
+            int, TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
+        ] = field(default_factory=dict)
 
     def __init__(self, config: Config[V, D, N, F]):
         super().__init__()
@@ -97,8 +103,17 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
                 f"LM head weight must have shape ({vocab_size}, {d_model}), "
                 f"got {tuple(self.lm_head.weight.shape)}."
             )
+        for layer_index, block_config in config.block_overrides.items():
+            if not 0 <= layer_index < config.num_layers:
+                raise ValueError(f"Block override index {layer_index} is out of range.")
+            if block_config.attention.d_model != d_model:
+                raise ValueError(
+                    f"Block {layer_index} d_model ({block_config.attention.d_model}) "
+                    f"must match the decoder d_model ({d_model})."
+                )
         self.blocks = nn.ModuleList(
-            config.block.make() for _ in range(config.num_layers)
+            config.block_overrides.get(layer_index, config.block).make()
+            for layer_index in range(config.num_layers)
         )
 
     def forward[B: IntVar, T: IntVar](

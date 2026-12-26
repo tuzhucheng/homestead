@@ -114,3 +114,33 @@ def test_decoder_only_lm_stacks_blocks_and_preserves_causality():
     changed_tokens = tokens.clone()
     changed_tokens[:, -1] = vocab_size - 1
     torch.testing.assert_close(model(changed_tokens)[:, :-1], logits[:, :-1])
+
+
+def test_decoder_only_lm_uses_block_overrides_at_selected_layers():
+    mlp = MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu))
+    norm = InlineConfig(nn.LayerNorm, 8)
+    model = DecoderOnlyLM.Config(
+        embedding=InlineConfig(nn.Embedding, 17, 8),
+        block=TransformerBlock.Config(
+            attention=MultiHeadAttention.Config(d_model=8, num_heads=2),
+            mlp=mlp,
+            layer_norm=norm,
+        ),
+        num_layers=3,
+        lm_head=InlineConfig(nn.Linear, 8, 17, bias=False),
+        block_overrides={
+            1: TransformerBlock.Config(
+                attention=AttentionWithGatedValueEmbeddings.Config(
+                    d_model=8, num_heads=2, value_gate_channels=3
+                ),
+                mlp=mlp,
+                layer_norm=norm,
+            )
+        },
+    ).make()
+
+    assert [type(block.attention) for block in model.blocks] == [
+        MultiHeadAttention,
+        AttentionWithGatedValueEmbeddings,
+        MultiHeadAttention,
+    ]
