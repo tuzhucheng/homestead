@@ -121,9 +121,18 @@ def test_decoder_only_lm_stacks_blocks_and_preserves_causality():
 
 
 @torch.no_grad()
-def test_decoder_only_lm_routes_token_value_embeddings_to_selected_layer():
+def test_decoder_only_lm_routes_token_value_embeddings_to_selected_layers():
     mlp = MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu))
     norm = InlineConfig(nn.LayerNorm, 8)
+    gated_block = TransformerBlock.Config(
+        attention=AttentionWithGatedValueEmbeddings.Config(
+            d_model=8, num_heads=2, value_gate_channels=3
+        ),
+        mlp=mlp,
+        layer_norm=norm,
+    )
+    value_embedding = InlineConfig(nn.Embedding, 17, 8)
+    alternating = slice(None, None, -2)
     config = DecoderOnlyLMWithValueEmbeddings.Config(
         embedding=InlineConfig(nn.Embedding, 17, 8),
         block=TransformerBlock.Config(
@@ -131,18 +140,10 @@ def test_decoder_only_lm_routes_token_value_embeddings_to_selected_layer():
             mlp=mlp,
             layer_norm=norm,
         ),
-        num_layers=3,
+        num_layers=4,
         lm_head=InlineConfig(nn.Linear, 8, 17, bias=False),
-        block_overrides={
-            1: TransformerBlock.Config(
-                attention=AttentionWithGatedValueEmbeddings.Config(
-                    d_model=8, num_heads=2, value_gate_channels=3
-                ),
-                mlp=mlp,
-                layer_norm=norm,
-            )
-        },
-        value_embeddings={1: InlineConfig(nn.Embedding, 17, 8)},
+        block_overrides={alternating: gated_block},
+        value_embeddings={alternating: value_embedding},
     )
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(42)
@@ -152,12 +153,17 @@ def test_decoder_only_lm_routes_token_value_embeddings_to_selected_layer():
         MultiHeadAttention,
         AttentionWithGatedValueEmbeddings,
         MultiHeadAttention,
+        AttentionWithGatedValueEmbeddings,
     ]
-    assert list(model.value_embeddings) == ["1"]
+    assert set(model.value_embeddings.keys()) == {"1", "3"}
+    assert model.value_embeddings["1"].weight is not model.value_embeddings["3"].weight
     tokens = torch.tensor([[1, 2, 1, 4], [5, 4, 7, 1]])
-    first, gated, last = model.blocks
-    values = model.value_embeddings["1"].weight[tokens]
+    first, second, third, fourth = model.blocks
+    assert second.attention.qkv_fused.weight is not fourth.attention.qkv_fused.weight
     hidden = first(model.embedding(tokens))
-    expected = model.lm_head(last(gated(hidden, value_embedding=values)))
+    hidden = second(hidden, value_embedding=model.value_embeddings["1"].weight[tokens])
+    hidden = fourth(
+        third(hidden), value_embedding=model.value_embeddings["3"].weight[tokens]
+    )
 
-    torch.testing.assert_close(model(tokens), expected)
+    torch.testing.assert_close(model(tokens), model.lm_head(hidden))

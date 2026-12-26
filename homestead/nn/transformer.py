@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import field
 
 from configgle import Fig, Makeable, Makes
@@ -7,6 +8,10 @@ from torch import Tensor, nn
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
 from homestead.nn.types import Normalization
+from homestead.utils.selectors import (
+    ModuleListSelector,
+    resolve_module_list_selectors,
+)
 
 
 class TransformerBlock[D: IntVar, N: IntVar, F: IntVar](nn.Module):
@@ -75,15 +80,15 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
             block: Default configuration used to build each transformer block independently.
             num_layers: Number of transformer blocks.
             lm_head: Linear projection from d_model to vocab_size.
-            block_overrides: Replacement block configurations keyed by zero-based layer index.
+            block_overrides: Replacement block configurations keyed by layer index or slice.
         """
 
         embedding: Makeable[nn.Embedding[VocabSize, ModelDim]]
         block: TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
         num_layers: int
         lm_head: Makeable[nn.Linear[ModelDim, VocabSize]]
-        block_overrides: dict[
-            int, TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
+        block_overrides: Mapping[
+            ModuleListSelector, TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
         ] = field(default_factory=dict)
 
     def __init__(self, config: Config[V, D, N, F]):
@@ -103,16 +108,17 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
                 f"LM head weight must have shape ({vocab_size}, {d_model}), "
                 f"got {tuple(self.lm_head.weight.shape)}."
             )
-        for layer_index, block_config in config.block_overrides.items():
-            if not 0 <= layer_index < config.num_layers:
-                raise ValueError(f"Block override index {layer_index} is out of range.")
+        block_overrides = resolve_module_list_selectors(
+            selections=config.block_overrides, num_layers=config.num_layers
+        )
+        for layer_index, block_config in block_overrides.items():
             if block_config.attention.d_model != d_model:
                 raise ValueError(
                     f"Block {layer_index} d_model ({block_config.attention.d_model}) "
                     f"must match the decoder d_model ({d_model})."
                 )
         self.blocks = nn.ModuleList(
-            config.block_overrides.get(layer_index, config.block).make()
+            block_overrides.get(layer_index, config.block).make()
             for layer_index in range(config.num_layers)
         )
 
@@ -153,20 +159,19 @@ class DecoderOnlyLMWithValueEmbeddings[V: IntVar, D: IntVar, N: IntVar, F: IntVa
         ],
         DecoderOnlyLM.Config[VocabSize, ModelDim, NumHeads, HiddenDim],
     ):
-        # Token-indexed tables keyed by zero-based layer index.
-        value_embeddings: dict[int, Makeable[nn.Embedding[VocabSize, ModelDim]]] = (
-            field(default_factory=dict)
-        )
+        # Token-indexed tables keyed by layer index or slice.
+        value_embeddings: Mapping[
+            ModuleListSelector, Makeable[nn.Embedding[VocabSize, ModelDim]]
+        ] = field(default_factory=dict)
 
     def __init__(self, config: Config[V, D, N, F]):
         super().__init__(config)
         vocab_size, d_model = self.embedding.weight.shape
         self.value_embeddings: nn.ModuleDict[nn.Embedding[V, D]] = nn.ModuleDict()
-        for layer_index, embedding_config in config.value_embeddings.items():
-            if not 0 <= layer_index < config.num_layers:
-                raise ValueError(
-                    f"Value embedding index {layer_index} is out of range."
-                )
+        value_embeddings = resolve_module_list_selectors(
+            selections=config.value_embeddings, num_layers=config.num_layers
+        )
+        for layer_index, embedding_config in value_embeddings.items():
             if not isinstance(
                 self.blocks[layer_index].attention, AttentionWithGatedValueEmbeddings
             ):
