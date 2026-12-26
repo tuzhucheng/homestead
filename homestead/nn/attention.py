@@ -22,7 +22,9 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
     G = q heads per kv head = N // K.
     """
 
-    class Config[ModelDim: IntVar, NumHeads: IntVar](Fig):
+    class Config[ModelDim: IntVar, NumHeads: IntVar](
+        Fig["MultiHeadAttention[ModelDim, NumHeads]"]
+    ):
         d_model: Int[ModelDim]
         num_heads: Int[NumHeads]
         rope: RoPE.Config[ModelDim // NumHeads] | None = None

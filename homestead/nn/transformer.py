@@ -18,7 +18,9 @@ class TransformerBlock[D: IntVar, N: IntVar, F: IntVar](nn.Module):
         N = number of query heads.
     """
 
-    class Config[ModelDim: IntVar, NumHeads: IntVar, HiddenDim: IntVar](Fig):
+    class Config[ModelDim: IntVar, NumHeads: IntVar, HiddenDim: IntVar](
+        Fig["TransformerBlock[ModelDim, NumHeads, HiddenDim]"]
+    ):
         attention: MultiHeadAttention.Config[ModelDim, NumHeads]
         mlp: MLP.Config[ModelDim, HiddenDim]
         layer_norm: Makeable[Normalization]
@@ -52,7 +54,7 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         ModelDim: IntVar,
         NumHeads: IntVar,
         HiddenDim: IntVar,
-    ](Fig):
+    ](Fig["DecoderOnlyLM[VocabSize, ModelDim, NumHeads, HiddenDim]"]):
         """Configuration for a decoder-only language model.
 
         Attributes:

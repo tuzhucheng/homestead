@@ -12,7 +12,7 @@ class Activation(Protocol):
 
 
 class MLP[D: IntVar, F: IntVar](nn.Module):
-    class Config[ModelDim: IntVar, HiddenDim: IntVar](Fig):
+    class Config[ModelDim: IntVar, HiddenDim: IntVar](Fig["MLP[ModelDim, HiddenDim]"]):
         """Configuration for feed-forward network.
 
         Attributes:

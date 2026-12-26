@@ -5,7 +5,7 @@ from torch import Tensor, nn
 
 
 class RoPE[DK: IntVar](nn.Module):
-    class Config[KeyDim: IntVar](Fig):
+    class Config[KeyDim: IntVar](Fig["RoPE[KeyDim]"]):
         d_k: Int[KeyDim]
         max_seq_len: int
         theta: float
@@ -35,13 +35,13 @@ class RoPE[DK: IntVar](nn.Module):
     def forward[B: IntTuple, T: IntVar](
         self,
         x: Tensor[[*Elements[B], T, DK]],
-        token_positions: Tensor[[*Elements[B], T]],
+        token_positions: Tensor[[T]] | Tensor[[*Elements[B], T]],
     ) -> Tensor[[*Elements[B], T, DK]]:
         """RoPE forward pass.
 
         Args:
             x: Input tensor with an arbitrary number of batch dimensions.
-            token_positions: Tensor specifying the token positions of x along the sequence dimension.
+            token_positions: Sequence positions shared across batches or specified per batch element.
         """
         # R_ik = [[cos(theta_ik), -sin(theta_ik)],
         #         [sin(theta_ik), cos(theta_ik)]]
