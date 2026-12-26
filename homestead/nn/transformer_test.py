@@ -1,0 +1,55 @@
+import torch
+import torch.nn.functional as F
+from configgle import InlineConfig, PartialConfig
+from torch import nn
+
+from homestead.nn.attention import MultiHeadAttention
+from homestead.nn.mlp import MLP
+from homestead.nn.transformer import TransformerBlock
+
+
+@torch.no_grad()
+def test_transformer_block_matches_pytorch_causal_pre_norm() -> None:
+    d_model, num_heads, d_ff = 8, 2, 12
+    config = TransformerBlock.Config(
+        attention=MultiHeadAttention.Config(d_model=d_model, num_heads=num_heads),
+        mlp=MLP.Config(
+            d_model=d_model,
+            d_ff=d_ff,
+            activation_fn=PartialConfig(F.relu),
+            use_bias=True,
+        ),
+        layer_norm=InlineConfig(nn.LayerNorm, d_model),
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        block = config.make().eval()
+        reference = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=num_heads,
+            dim_feedforward=d_ff,
+            dropout=0.0,
+            activation="relu",
+            batch_first=True,
+            norm_first=True,
+        ).eval()
+        x = torch.randn(2, 4, d_model)
+
+    reference.self_attn.in_proj_weight.copy_(block.attention.qkv_fused.weight)
+    reference.self_attn.in_proj_bias.copy_(block.attention.qkv_fused.bias)
+    reference.self_attn.out_proj.load_state_dict(block.attention.out_proj.state_dict())
+    reference.linear1.load_state_dict(block.mlp.linear1.state_dict())
+    reference.linear2.load_state_dict(block.mlp.linear2.state_dict())
+
+    # Give the two norms distinct weights so the comparison catches accidental reuse.
+    assert isinstance(block.ln1, nn.LayerNorm)
+    assert isinstance(block.ln2, nn.LayerNorm)
+    reference.norm1.weight.fill_(0.75)
+    reference.norm2.weight.fill_(1.25)
+    block.ln1.load_state_dict(reference.norm1.state_dict())
+    block.ln2.load_state_dict(reference.norm2.state_dict())
+
+    # The encoder's eval fast path needs a mask to apply causality.
+    causal_mask = nn.Transformer.generate_square_subsequent_mask(x.shape[1])
+    expected = reference(x, src_mask=causal_mask, is_causal=True)
+    torch.testing.assert_close(block(x), expected)
