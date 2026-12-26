@@ -1,6 +1,6 @@
 import torch
 import torch.nn.functional as F
-from configgle import Fig, Makeable
+from configgle import Fig, Makeable, Makes
 from einops import rearrange
 from shape_extensions import Elements, Int, IntTuple, IntVar
 from torch import Tensor, nn
@@ -58,6 +58,16 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
     def forward[B: IntTuple, T: IntVar](
         self, x: Tensor[[*Elements[B], T, D]], is_causal: bool = True
     ) -> Tensor[[*Elements[B], T, D]]:
+        Q, K, V = self._project_qkv(x)
+        return self._attend(Q=Q, K=K, V=V, is_causal=is_causal)
+
+    def _project_qkv[B: IntTuple, T: IntVar](
+        self, x: Tensor[[*Elements[B], T, D]]
+    ) -> tuple[
+        Tensor[[*Elements[B], N, T, D // N]],
+        Tensor[[*Elements[B], N, T, D // N]],
+        Tensor[[*Elements[B], N, T, D // N]],
+    ]:
         # TODO(michael): Support MQA / GQA.
         # [... T, 3*D].
         qkv_out = self.qkv_fused(x)
@@ -92,8 +102,17 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
             h=self.d_k,
         )
 
+        return Q, K, V
+
+    def _attend[B: IntTuple, T: IntVar](
+        self,
+        Q: Tensor[[*Elements[B], N, T, D // N]],
+        K: Tensor[[*Elements[B], N, T, D // N]],
+        V: Tensor[[*Elements[B], N, T, D // N]],
+        is_causal: bool,
+    ) -> Tensor[[*Elements[B], T, D]]:
         if self.rope is not None:
-            positions = torch.arange(x.shape[-2])
+            positions = torch.arange(Q.shape[-2])
             # [..., N, T, H].
             Q = self.rope(x=Q, token_positions=positions)
             # [..., N, T, H].
@@ -114,3 +133,46 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         # [... T, D].
         out = self.out_proj(attn)
         return out
+
+
+class AttentionWithGatedValueEmbeddings[D: IntVar, N: IntVar](MultiHeadAttention[D, N]):
+    """Multi-head attention with NanoChat-style gated value embeddings.
+
+    Reference: https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/nanochat/gpt.py#L81-L97.
+
+    The broader value residual mechanism is described in [Value Residual Learning](https://arxiv.org/pdf/2410.17897).
+    """
+
+    class Config[ModelDim: IntVar, NumHeads: IntVar](
+        Makes["AttentionWithGatedValueEmbeddings[ModelDim, NumHeads]"],
+        MultiHeadAttention.Config[ModelDim, NumHeads],
+    ):
+        value_gate_channels: int
+        value_gate_scale: float = 3.0
+
+    def __init__(self, config: Config[D, N]):
+        super().__init__(config)
+        if not 1 <= config.value_gate_channels <= config.d_model:
+            raise ValueError("value_gate_channels must be between 1 and d_model.")
+        self.value_gate_scale = config.value_gate_scale
+        self.value_gate = nn.Linear(
+            config.value_gate_channels, config.num_heads, bias=False
+        )
+
+    def forward[B: IntTuple, T: IntVar](
+        self,
+        x: Tensor[[*Elements[B], T, D]],
+        is_causal: bool = True,
+        *,
+        value_embedding: Tensor[[*Elements[B], T, D]] | None = None,
+    ) -> Tensor[[*Elements[B], T, D]]:
+        Q, K, V = self._project_qkv(x)
+        if value_embedding is not None:
+            gate_logits = self.value_gate(x[..., : self.value_gate.in_features])
+            gate = self.value_gate_scale * gate_logits.sigmoid()
+            gate = rearrange(gate, "... t n -> ... n t 1")
+            embedding = rearrange(
+                value_embedding, "... t (n h) -> ... n t h", h=self.d_k
+            )
+            V = V + gate * embedding
+        return self._attend(Q=Q, K=K, V=V, is_causal=is_causal)

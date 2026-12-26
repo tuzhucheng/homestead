@@ -6,7 +6,7 @@ from configgle import InlineConfig
 from einops import einsum, rearrange
 from torch import nn
 
-from homestead.nn.attention import MultiHeadAttention
+from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.rope import RoPE
 
 
@@ -45,6 +45,33 @@ def test_qk_layer_norm_uses_independent_parameters():
     expected = layer.out_proj(rearrange(context, "b h t d -> b t (h d)"))
 
     torch.testing.assert_close(layer(x), expected)
+
+
+@torch.no_grad()
+def test_causal_attention_mixes_gated_value_embeddings():
+    value_gate_scale = 2.5
+    layer = AttentionWithGatedValueEmbeddings.Config(
+        d_model=8, num_heads=2, value_gate_channels=3, value_gate_scale=value_gate_scale
+    ).make()
+    generator = torch.Generator().manual_seed(42)
+    x = torch.randn(2, 4, 8, generator=generator)
+    value_embedding = torch.randn(2, 4, 8, generator=generator)
+    gate_weight = torch.randn(2, 3, generator=generator)
+    layer.value_gate.weight.copy_(gate_weight)
+
+    # Zero Q and K give every visible token a score of zero, so softmax weights them equally.
+    # Identity V and output projections let us check the average of the gated values directly.
+    layer.qkv_fused.weight.zero_()
+    layer.qkv_fused.weight[16:].copy_(torch.eye(8))
+    layer.out_proj.weight.copy_(torch.eye(8))
+    gate = value_gate_scale * (x[..., :3] @ gate_weight.T).sigmoid()
+    values = x + gate.repeat_interleave(4, dim=-1) * value_embedding
+    counts = torch.arange(1, 5).view(1, 4, 1)
+
+    torch.testing.assert_close(
+        layer(x, value_embedding=value_embedding), values.cumsum(dim=1) / counts
+    )
+    torch.testing.assert_close(layer(x), x.cumsum(dim=1) / counts)
 
 
 @torch.no_grad()
