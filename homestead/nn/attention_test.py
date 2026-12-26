@@ -29,13 +29,13 @@ def test_basic_multihead_attention_matches_pytorch():
 @torch.no_grad()
 def test_qk_layer_norm_uses_independent_parameters():
     layer = MultiHeadAttention.Config(
-        d_model=8, num_heads=2, qk_norm=InlineConfig(nn.LayerNorm, 4)
+        d_model=8, num_heads=2, qk_transform=InlineConfig(nn.LayerNorm, 4)
     ).make()
-    assert isinstance(layer.q_norm, nn.LayerNorm)
-    assert isinstance(layer.k_norm, nn.LayerNorm)
-    layer.q_norm.weight.fill_(0.5)
-    layer.k_norm.weight.fill_(1.5)
-    assert layer.q_norm.weight is not layer.k_norm.weight
+    assert isinstance(layer.q_transform, nn.LayerNorm)
+    assert isinstance(layer.k_transform, nn.LayerNorm)
+    layer.q_transform.weight.fill_(0.5)
+    layer.k_transform.weight.fill_(1.5)
+    assert layer.q_transform.weight is not layer.k_transform.weight
 
     x = torch.randn(2, 4, 8, generator=torch.Generator().manual_seed(42))
     q, k, v = rearrange(layer.qkv_fused(x), "b t (qkv h d) -> qkv b h t d", qkv=3, h=2)

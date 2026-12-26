@@ -6,7 +6,7 @@ from shape_extensions import Elements, Int, IntTuple, IntVar
 from torch import Tensor, nn
 
 from homestead.nn.rope import RoPE
-from homestead.nn.types import Normalization
+from homestead.nn.types import TensorTransform
 
 
 class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
@@ -29,9 +29,10 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         num_heads: Int[NumHeads]
         rope: RoPE.Config[ModelDim // NumHeads] | None = None
         use_bias: bool = False
-        # Applied independently to queries and keys over the head dimension.
-        qk_norm: Makeable[Normalization] | None = None
-        qk_scale: float = 1.0
+        # Applied independently to queries and keys after RoPE.
+        # This can be used for QK normalization, for example.
+        # Reference for QK normalization: [Small-scale proxies for large-scale Transformer training instabilities](https://arxiv.org/pdf/2309.14322).
+        qk_transform: Makeable[TensorTransform] | None = None
 
     def __init__(self, config: Config[D, N]):
         super().__init__()
@@ -54,8 +55,12 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         self.d_k = self.config.d_model // self.config.num_heads
 
         self.rope = config.rope.make() if config.rope is not None else None
-        self.q_norm = config.qk_norm.make() if config.qk_norm is not None else None
-        self.k_norm = config.qk_norm.make() if config.qk_norm is not None else None
+        self.q_transform = (
+            config.qk_transform.make() if config.qk_transform is not None else None
+        )
+        self.k_transform = (
+            config.qk_transform.make() if config.qk_transform is not None else None
+        )
 
     def forward[B: IntTuple, T: IntVar](
         self, x: Tensor[[*Elements[B], T, D]], is_causal: bool = True
@@ -120,13 +125,10 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
             # [..., N, T, H].
             K = self.rope(x=K, token_positions=positions)
 
-        if self.q_norm is not None:
-            Q = self.q_norm(Q)
-        if self.k_norm is not None:
-            K = self.k_norm(K)
-        if self.config.qk_scale != 1.0:
-            Q = Q * self.config.qk_scale
-            K = K * self.config.qk_scale
+        if self.q_transform is not None:
+            Q = self.q_transform(Q)
+        if self.k_transform is not None:
+            K = self.k_transform(K)
 
         # [... N, T, H].
         attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)
