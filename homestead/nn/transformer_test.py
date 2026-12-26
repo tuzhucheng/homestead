@@ -5,7 +5,7 @@ from torch import nn
 
 from homestead.nn.attention import MultiHeadAttention
 from homestead.nn.mlp import MLP
-from homestead.nn.transformer import TransformerBlock
+from homestead.nn.transformer import DecoderOnlyLM, TransformerBlock
 
 
 @torch.no_grad()
@@ -53,3 +53,40 @@ def test_transformer_block_matches_pytorch_causal_pre_norm() -> None:
     causal_mask = nn.Transformer.generate_square_subsequent_mask(x.shape[1])
     expected = reference(x, src_mask=causal_mask, is_causal=True)
     torch.testing.assert_close(block(x), expected)
+
+
+@torch.no_grad()
+def test_decoder_only_lm_stacks_blocks_and_preserves_causality():
+    vocab_size, d_model, num_heads, d_ff = 17, 8, 2, 12
+    config = DecoderOnlyLM.Config(
+        embedding=InlineConfig(nn.Embedding, vocab_size, d_model),
+        block=TransformerBlock.Config(
+            attention=MultiHeadAttention.Config(d_model=d_model, num_heads=num_heads),
+            mlp=MLP.Config(
+                d_model=d_model,
+                d_ff=d_ff,
+                activation_fn=PartialConfig(F.relu),
+            ),
+            layer_norm=InlineConfig(nn.LayerNorm, d_model),
+        ),
+        num_layers=2,
+        lm_head=InlineConfig(nn.Linear, d_model, vocab_size, bias=False),
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = config.make().eval()
+
+    assert len(model.blocks) == 2
+    first, second = model.blocks
+    assert first.attention.qkv_fused.weight is not second.attention.qkv_fused.weight
+
+    tokens = torch.tensor([[1, 2, 3, 4], [5, 6, 7, 8]])
+    logits = model(tokens)
+    expected = model.lm_head(second(first(model.embedding(tokens))))
+    assert logits.shape == (2, 4, vocab_size)
+    torch.testing.assert_close(logits, expected)
+
+    # When final token changes, earlier logits are unchanged.
+    changed_tokens = tokens.clone()
+    changed_tokens[:, -1] = vocab_size - 1
+    torch.testing.assert_close(model(changed_tokens)[:, :-1], logits[:, :-1])

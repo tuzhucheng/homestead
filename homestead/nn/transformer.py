@@ -47,3 +47,57 @@ class TransformerBlock[D: IntVar, N: IntVar, F: IntVar](nn.Module):
         x = x + self.attention(self.ln1(x))
         x = x + self.mlp(self.ln2(x))
         return x
+
+
+class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
+    """A decoder-only language model."""
+
+    class Config[
+        VocabSize: IntVar,
+        ModelDim: IntVar,
+        NumHeads: IntVar,
+        HiddenDim: IntVar,
+    ](Fig):
+        """Configuration for a decoder-only language model.
+
+        Attributes:
+            embedding: Token embedding with weights of shape [vocab_size, d_model].
+            block: Configuration used to build each transformer block independently.
+            num_layers: Number of transformer blocks.
+            lm_head: Linear projection from d_model to vocab_size.
+        """
+
+        embedding: Makeable[nn.Embedding[VocabSize, ModelDim]]
+        block: TransformerBlock.Config[ModelDim, NumHeads, HiddenDim]
+        num_layers: int
+        lm_head: Makeable[nn.Linear[ModelDim, VocabSize]]
+
+    def __init__(self, config: Config[V, D, N, F]):
+        super().__init__()
+        self.config = config
+
+        self.embedding = config.embedding.make()
+        self.lm_head = config.lm_head.make()
+        vocab_size, embedding_dim = self.embedding.weight.shape
+        d_model = config.block.attention.d_model
+        if embedding_dim != d_model:
+            raise ValueError(
+                f"Embedding dimension ({embedding_dim}) must match block d_model ({d_model})."
+            )
+        if self.lm_head.weight.shape != (vocab_size, d_model):
+            raise ValueError(
+                f"LM head weight must have shape ({vocab_size}, {d_model}), "
+                f"got {tuple(self.lm_head.weight.shape)}."
+            )
+        self.blocks = nn.ModuleList(
+            config.block.make() for _ in range(config.num_layers)
+        )
+
+    def forward[B: IntVar, T: IntVar](
+        self, token_ids: Tensor[[B, T]]
+    ) -> Tensor[[B, T, V]]:
+        """Return logits of shape [batch, sequence, vocabulary] for batched token IDs."""
+        hidden = self.embedding(token_ids)
+        for block in self.blocks:
+            hidden = block(hidden)
+        return self.lm_head(hidden)
