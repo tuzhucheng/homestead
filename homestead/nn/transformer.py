@@ -7,7 +7,7 @@ from torch import Tensor, nn
 
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
-from homestead.nn.types import Normalization
+from homestead.nn.types import Normalization, TensorTransform
 from homestead.utils.selectors import (
     ModuleListSelector,
     resolve_module_list_selectors,
@@ -86,6 +86,7 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
                 ModernBERT (sec 2.1.1) https://arxiv.org/pdf/2412.13663.
             final_norm: Optional normalization before the LM head.
                 References: [GPT-2: Language Models are Unsupervised Multitask Learners sec 2.3](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf).
+            logits_transform: Optional shape-preserving transform after the LM head.
         """
 
         embedding: Makeable[nn.Embedding[VocabSize, ModelDim]]
@@ -97,6 +98,7 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         ] = field(default_factory=dict)
         embedding_norm: Makeable[Normalization] | None = None
         final_norm: Makeable[Normalization] | None = None
+        logits_transform: Makeable[TensorTransform] | None = None
 
     def __init__(self, config: Config[V, D, N, F]):
         super().__init__()
@@ -134,6 +136,11 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         self.final_norm = (
             config.final_norm.make() if config.final_norm is not None else None
         )
+        self.logits_transform = (
+            config.logits_transform.make()
+            if config.logits_transform is not None
+            else None
+        )
 
     def forward[B: IntVar, T: IntVar](
         self, token_ids: Tensor[[B, T]]
@@ -145,7 +152,10 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         hidden = self._forward_blocks(hidden=hidden, token_ids=token_ids)
         if self.final_norm is not None:
             hidden = self.final_norm(hidden)
-        return self.lm_head(hidden)
+        logits = self.lm_head(hidden)
+        if self.logits_transform is not None:
+            logits = self.logits_transform(logits)
+        return logits
 
     def _forward_blocks[B: IntVar, T: IntVar](
         self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]] | None = None

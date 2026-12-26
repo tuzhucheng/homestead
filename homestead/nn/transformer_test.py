@@ -4,6 +4,7 @@ from configgle import InlineConfig, PartialConfig
 from torch import nn
 
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
+from homestead.nn.logits import LogitSoftCap
 from homestead.nn.mlp import MLP
 from homestead.nn.transformer import (
     DecoderOnlyLM,
@@ -143,6 +144,33 @@ def test_decoder_only_lm_normalizes_embeddings_and_final_hidden_states():
     hidden = F.rms_norm(model.embedding(tokens), (8,))
     hidden = model.blocks[0](hidden)
     expected = model.lm_head(F.rms_norm(hidden, (8,)))
+
+    torch.testing.assert_close(model(tokens), expected)
+
+
+@torch.no_grad()
+def test_decoder_only_lm_soft_caps_logits_in_float32():
+    cap = 15.0
+    config = DecoderOnlyLM.Config(
+        embedding=InlineConfig(nn.Embedding, 17, 8),
+        block=TransformerBlock.Config(
+            attention=MultiHeadAttention.Config(d_model=8, num_heads=2),
+            mlp=MLP.Config(d_model=8, d_ff=12, activation_fn=PartialConfig(F.relu)),
+            layer_norm=InlineConfig(nn.LayerNorm, 8),
+        ),
+        num_layers=0,
+        lm_head=InlineConfig(nn.Linear, 8, 17, bias=False),
+        logits_transform=LogitSoftCap.Config(cap=cap),
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = config.make().eval().to(dtype=torch.bfloat16)
+        model.lm_head.weight.mul_(32)
+
+    tokens = torch.tensor([[1, 2, 3, 4]])
+    raw_logits = model.lm_head(model.embedding(tokens))
+    assert raw_logits.dtype == torch.bfloat16
+    expected = cap * torch.tanh(raw_logits.float() / cap)
 
     torch.testing.assert_close(model(tokens), expected)
 
