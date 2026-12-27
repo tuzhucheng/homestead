@@ -1,12 +1,19 @@
 from dataclasses import replace
 
 import torch
-from configgle import Makes2
-from shape_extensions import IntVar
+import torch.nn.functional as F
+from configgle import InlineConfig, Makes2
+from shape_extensions import Int, IntTuple, IntVar
 from torch import Tensor, nn
 
+from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
+from homestead.nn.embedding import EmbeddingSmear
+from homestead.nn.logits import LogitSoftCap
+from homestead.nn.mlp import MLP
 from homestead.nn.residual import ResidualMix
+from homestead.nn.rope import RoPE
 from homestead.nn.transformer import DecoderOnlyLMWithValueEmbeddings, TransformerBlock
+from homestead.nn.types import TensorTransform
 from homestead.utils.selectors import ModuleListSelector, resolve_module_list_selectors
 
 
@@ -101,3 +108,70 @@ class NanoChatDecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](
         if backout_hidden is not None:
             hidden = hidden - self.backout_lambda.to(hidden.dtype) * backout_hidden
         return hidden
+
+
+def _squared_relu[S: IntTuple](x: Tensor[S]) -> Tensor[S]:
+    return F.relu(x).square()
+
+
+def _make_qk_transform(head_dim: int) -> TensorTransform:
+    def transform[S: IntTuple](x: Tensor[S], /) -> Tensor[S]:
+        return F.rms_norm(x, (head_dim,)) * 1.2
+
+    return transform
+
+
+def make_nanochat_config[V: IntVar, D: IntVar, N: IntVar](
+    *,
+    vocab_size: Int[V],
+    d_model: Int[D],
+    num_heads: Int[N],
+    num_layers: int,
+    max_seq_len: int = 2048,
+    window_pattern: str = "SSSL",
+) -> NanoChatDecoderOnlyLM.Config[V, D, N, 4 * D]:
+    """Build NanoChat's speedrun architecture with equal query and KV head counts."""
+    if num_heads <= 0 or d_model % num_heads != 0:
+        raise ValueError("num_heads must be positive and evenly divide d_model.")
+    head_dim = d_model // num_heads
+    norm = InlineConfig(nn.RMSNorm, d_model, elementwise_affine=False)
+    rope = RoPE.Config(d_k=head_dim, max_seq_len=10 * max_seq_len, theta=100_000.0)
+    qk_transform = InlineConfig(_make_qk_transform, head_dim)
+    block = TransformerBlock.Config(
+        attention=MultiHeadAttention.Config(
+            d_model=d_model, num_heads=num_heads, rope=rope, qk_transform=qk_transform
+        ),
+        mlp=MLP.Config(
+            d_model=d_model,
+            d_ff=4 * d_model,
+            activation_fn=InlineConfig(lambda: _squared_relu),
+        ),
+        layer_norm=norm,
+    )
+    gated_block = replace(
+        block,
+        attention=AttentionWithGatedValueEmbeddings.Config(
+            d_model=d_model,
+            num_heads=num_heads,
+            rope=rope,
+            qk_transform=qk_transform,
+            value_gate_channels=12,
+        ),
+    )
+    value_layers = slice(None, None, -2)
+    return NanoChatDecoderOnlyLM.Config(
+        embedding=InlineConfig(nn.Embedding, vocab_size, d_model),
+        block=block,
+        num_layers=num_layers,
+        lm_head=InlineConfig(nn.Linear, d_model, vocab_size, bias=False),
+        block_overrides={value_layers: gated_block},
+        embedding_norm=norm,
+        final_norm=norm,
+        logits_transform=LogitSoftCap.Config(cap=15.0),
+        embedding_transform=EmbeddingSmear.Config(d_model=d_model, gate_channels=24),
+        value_embeddings={
+            value_layers: InlineConfig(nn.Embedding, vocab_size, d_model)
+        },
+        max_seq_len=max_seq_len,
+        window_pattern=window_pattern,
+    )

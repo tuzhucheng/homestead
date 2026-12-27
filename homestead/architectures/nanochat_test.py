@@ -3,10 +3,35 @@ import torch.nn.functional as F
 from configgle import InlineConfig, PartialConfig
 from torch import nn
 
-from homestead.architectures.nanochat import NanoChatDecoderOnlyLM
+from homestead.architectures.nanochat import NanoChatDecoderOnlyLM, make_nanochat_config
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
 from homestead.nn.transformer import TransformerBlock
+
+
+@torch.no_grad()
+def test_make_nanochat_config_assembles_the_speedrun_components():
+    config = make_nanochat_config(
+        vocab_size=31, d_model=32, num_heads=4, num_layers=3, max_seq_len=16
+    )
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = config.make().eval()
+
+    assert set(model.value_embeddings.keys()) == {"0", "2"}
+    attention = model.blocks[0].attention
+    assert isinstance(attention, AttentionWithGatedValueEmbeddings)
+    assert attention.rope is not None
+    assert attention.rope.config.theta == 100_000.0
+    assert attention.rope.config.max_seq_len == 160
+    assert attention.q_transform is not None
+    x = torch.arange(-4.0, 4.0)
+    torch.testing.assert_close(attention.q_transform(x), 1.2 * F.rms_norm(x, (8,)))
+    torch.testing.assert_close(model.blocks[0].mlp.activation_fn(x), x.relu().square())
+    assert model.blocks[0].mlp.linear1.weight.shape == (128, 32)
+
+    logits = model(torch.tensor([[1, 2, 3, 4]]))
+    assert logits.shape == (1, 4, 31)
 
 
 @torch.no_grad()
