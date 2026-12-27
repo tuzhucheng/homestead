@@ -42,6 +42,11 @@ def test_nanochat_mixes_residuals_and_subtracts_the_midpoint_output():
     tokens = torch.tensor([[1, 2, 3, 4], [1, 9, 5, 7]])
     x0 = F.rms_norm(model.embedding(tokens), (8,))
     first, second, third = model.blocks
+    assert [block.attention.config.window_left for block in model.blocks] == [
+        512,
+        512,
+        2048,
+    ]
     hidden = first(1.15 * x0 + 0.20 * x0)
     values = model.value_embeddings["1"](tokens)
     midpoint = second(1.10 * hidden + 0.125 * x0, value_embedding=values)
