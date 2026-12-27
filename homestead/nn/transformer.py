@@ -7,7 +7,7 @@ from torch import Tensor, nn
 
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
 from homestead.nn.mlp import MLP
-from homestead.nn.types import Normalization, TensorTransform
+from homestead.nn.types import Normalization, SequenceTransform, TensorTransform
 from homestead.utils.selectors import (
     ModuleListSelector,
     resolve_module_list_selectors,
@@ -84,6 +84,7 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
             embedding_norm: Optional normalization after token embedding.
                 References: https://x.com/zhaisf/status/1998676815771005439.
                 ModernBERT (sec 2.1.1) https://arxiv.org/pdf/2412.13663.
+            embedding_transform: Optional sequence transform after embedding normalization.
             final_norm: Optional normalization before the LM head.
                 References: [GPT-2: Language Models are Unsupervised Multitask Learners sec 2.3](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf).
             logits_transform: Optional shape-preserving transform after the LM head.
@@ -99,6 +100,7 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         embedding_norm: Makeable[Normalization] | None = None
         final_norm: Makeable[Normalization] | None = None
         logits_transform: Makeable[TensorTransform] | None = None
+        embedding_transform: Makeable[SequenceTransform[ModelDim]] | None = None
 
     def __init__(self, config: Config[V, D, N, F]):
         super().__init__()
@@ -133,6 +135,11 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         self.embedding_norm = (
             config.embedding_norm.make() if config.embedding_norm is not None else None
         )
+        self.embedding_transform = (
+            config.embedding_transform.make()
+            if config.embedding_transform is not None
+            else None
+        )
         self.final_norm = (
             config.final_norm.make() if config.final_norm is not None else None
         )
@@ -149,6 +156,8 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         hidden = self.embedding(token_ids)
         if self.embedding_norm is not None:
             hidden = self.embedding_norm(hidden)
+        if self.embedding_transform is not None:
+            hidden = self.embedding_transform(hidden)
         hidden = self._forward_blocks(hidden=hidden, token_ids=token_ids)
         if self.final_norm is not None:
             hidden = self.final_norm(hidden)

@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from shape_extensions import IntTuple
+from shape_extensions import IntTuple, IntVar
 from torch import Tensor
 
 
@@ -9,3 +9,11 @@ class TensorTransform(Protocol):
 
 
 Normalization = TensorTransform
+
+
+class SequenceTransform[D: IntVar](Protocol):
+    """A shape-preserving transform on batched sequences of width D."""
+
+    def __call__[B: IntVar, T: IntVar](
+        self, x: Tensor[[B, T, D]], /
+    ) -> Tensor[[B, T, D]]: ...

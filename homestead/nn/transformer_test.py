@@ -4,6 +4,7 @@ from configgle import InlineConfig, PartialConfig
 from torch import nn
 
 from homestead.nn.attention import AttentionWithGatedValueEmbeddings, MultiHeadAttention
+from homestead.nn.embedding import EmbeddingSmear
 from homestead.nn.logits import LogitSoftCap
 from homestead.nn.mlp import MLP
 from homestead.nn.transformer import (
@@ -122,7 +123,7 @@ def test_decoder_only_lm_stacks_blocks_and_preserves_causality():
 
 
 @torch.no_grad()
-def test_decoder_only_lm_normalizes_embeddings_and_final_hidden_states():
+def test_decoder_only_lm_applies_embedding_and_final_transforms_in_order():
     norm = InlineConfig(nn.RMSNorm, 8, elementwise_affine=False)
     config = DecoderOnlyLM.Config(
         embedding=InlineConfig(nn.Embedding, 17, 8),
@@ -134,15 +135,20 @@ def test_decoder_only_lm_normalizes_embeddings_and_final_hidden_states():
         num_layers=1,
         lm_head=InlineConfig(nn.Linear, 8, 17, bias=False),
         embedding_norm=norm,
+        embedding_transform=EmbeddingSmear.Config(d_model=8, gate_channels=3),
         final_norm=norm,
     )
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(42)
         model = config.make().eval()
 
+    smear = model.embedding_transform
+    assert isinstance(smear, EmbeddingSmear)
+    smear.mix_scale.fill_(0.4)
+
     tokens = torch.tensor([[1, 2, 3, 4], [5, 6, 7, 8]])
     hidden = F.rms_norm(model.embedding(tokens), (8,))
-    hidden = model.blocks[0](hidden)
+    hidden = model.blocks[0](smear(hidden))
     expected = model.lm_head(F.rms_norm(hidden, (8,)))
 
     torch.testing.assert_close(model(tokens), expected)
