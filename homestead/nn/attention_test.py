@@ -48,6 +48,26 @@ def test_qk_layer_norm_uses_independent_parameters():
 
 
 @torch.no_grad()
+def test_causal_sliding_window_includes_self_and_the_previous_token():
+    layer = MultiHeadAttention.Config(d_model=4, num_heads=2, window_left=1).make()
+    x = torch.arange(16, dtype=torch.float32).reshape(1, 4, 4)
+
+    # Zero Q and K give every visible key a score of zero, so softmax weights them equally.
+    # Identity V and output projections make the result the mean of the visible input vectors.
+    # With window_left=1, that mean includes the current token and its predecessor, if any.
+    layer.qkv_fused.weight.zero_()
+    layer.qkv_fused.weight[8:].copy_(torch.eye(4))
+    layer.out_proj.weight.copy_(torch.eye(4))
+    expected = x.clone()
+    expected[:, 1:] = (x[:, 1:] + x[:, :-1]) / 2
+
+    torch.testing.assert_close(layer(x), expected)
+    torch.testing.assert_close(
+        layer(x, is_causal=False), x.mean(dim=1, keepdim=True).expand_as(x)
+    )
+
+
+@torch.no_grad()
 def test_causal_attention_mixes_gated_value_embeddings():
     value_gate_scale = 2.5
     layer = AttentionWithGatedValueEmbeddings.Config(

@@ -5,6 +5,7 @@ from einops import rearrange
 from shape_extensions import Elements, Int, IntTuple, IntVar
 from torch import Tensor, nn
 
+from homestead.nn.masking import causal_sliding_window_mask
 from homestead.nn.rope import RoPE
 from homestead.nn.types import TensorTransform
 
@@ -33,6 +34,8 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
         # This can be used for QK normalization, for example.
         # Reference for QK normalization: [Small-scale proxies for large-scale Transformer training instabilities](https://arxiv.org/pdf/2309.14322).
         qk_transform: Makeable[TensorTransform] | None = None
+        # Maximum number of preceding tokens visible to each query in causal mode.
+        window_left: int | None = None
 
     def __init__(self, config: Config[D, N]):
         super().__init__()
@@ -40,6 +43,8 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
             raise ValueError(
                 f"num_heads ({config.num_heads}) must evenly divide d_model ({config.d_model})"
             )
+        if config.window_left is not None and config.window_left < 0:
+            raise ValueError("window_left must be nonnegative.")
 
         self.config = config
         self.qkv_fused = nn.Linear(
@@ -131,7 +136,15 @@ class MultiHeadAttention[D: IntVar, N: IntVar](nn.Module):
             K = self.k_transform(K)
 
         # [... N, T, H].
-        attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)
+        window_left = self.config.window_left
+        seq_len = Q.shape[-2]
+        if is_causal and window_left is not None and window_left < seq_len:
+            mask = causal_sliding_window_mask(
+                seq_len=seq_len, window_left=window_left, like=Q
+            )
+            attn = F.scaled_dot_product_attention(Q, K, V, attn_mask=mask)
+        else:
+            attn = F.scaled_dot_product_attention(Q, K, V, is_causal=is_causal)
         # [... T, D].
         attn = rearrange(attn, "... n t h -> ... t (n h)", h=self.d_k)
         # [... T, D].
