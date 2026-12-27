@@ -10,6 +10,7 @@ class ResidualMix(nn.Module):
     Each layer has two learned scalars. By default they decrease with depth,
     following NanoChat's initialization.
 
+    See [NanoChat's experiment log on per-layer residual scalars](https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/dev/LOG.md#2026-01-11-per-layer-residual-scalars-x0--resid-lambdas).
     Reference: https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/nanochat/gpt.py#L495-L502.
     """
 

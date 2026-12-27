@@ -167,7 +167,7 @@ class DecoderOnlyLM[V: IntVar, D: IntVar, N: IntVar, F: IntVar](nn.Module):
         return logits
 
     def _forward_blocks[B: IntVar, T: IntVar](
-        self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]] | None = None
+        self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]]
     ) -> Tensor[[B, T, D]]:
         for block in self.blocks:
             hidden = block(hidden)
@@ -223,18 +223,27 @@ class DecoderOnlyLMWithValueEmbeddings[V: IntVar, D: IntVar, N: IntVar, F: IntVa
             self.value_embeddings[str(layer_index)] = embedding
 
     def _forward_blocks[B: IntVar, T: IntVar](
-        self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]] | None = None
+        self, hidden: Tensor[[B, T, D]], *, token_ids: Tensor[[B, T]]
     ) -> Tensor[[B, T, D]]:
-        value_embedding_keys = self.value_embeddings.keys()
-        if not value_embedding_keys:
-            return super()._forward_blocks(hidden=hidden)
-        if token_ids is None:
-            raise ValueError("token_ids are required for value embedding lookups.")
+        if not self.value_embeddings:
+            return super()._forward_blocks(hidden=hidden, token_ids=token_ids)
         for layer_index, block in enumerate(self.blocks):
-            layer_key = str(layer_index)
-            if layer_key in value_embedding_keys:
-                value_embedding = self.value_embeddings[layer_key](token_ids)
-                hidden = block(hidden, value_embedding=value_embedding.to(hidden.dtype))
-            else:
-                hidden = block(hidden)
+            hidden = self._forward_block(
+                block=block, hidden=hidden, layer_index=layer_index, token_ids=token_ids
+            )
         return hidden
+
+    def _forward_block[B: IntVar, T: IntVar](
+        self,
+        *,
+        block: TransformerBlock[D, N, F],
+        hidden: Tensor[[B, T, D]],
+        layer_index: int,
+        token_ids: Tensor[[B, T]],
+    ) -> Tensor[[B, T, D]]:
+        layer_key = str(layer_index)
+        value_embedding_keys = self.value_embeddings.keys()
+        if layer_key not in value_embedding_keys:
+            return block(hidden)
+        values = self.value_embeddings[layer_key](token_ids).to(hidden.dtype)
+        return block(hidden, value_embedding=values)
