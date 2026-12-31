@@ -18,6 +18,7 @@ from itertools import batched
 import regex
 import tiktoken
 from configgle import Fig
+from tqdm import tqdm
 
 
 class MaxHeapEntry:
@@ -195,7 +196,12 @@ def _count_pretokens(documents: Iterable[str], pattern: str) -> Counter[str]:
 
 
 def _train_bpe_vocab(
-    documents: Iterable[str], pattern: str, target_size: int, num_workers: int
+    documents: Iterable[str],
+    pattern: str,
+    target_size: int,
+    num_workers: int,
+    *,
+    show_progress: bool = False,
 ) -> dict[bytes, int]:
     """Learn a byte-level BPE vocabulary from regex matches within each document.
 
@@ -253,42 +259,49 @@ def _train_bpe_vocab(
     for pair in pair_counts:
         pair_counts_version[pair] = 1
 
-    while len(token_ids_by_bytes) < target_size:
-        most_frequent_pair = None
-        while len(pair_counts_heap):
-            greatest_heap_element = heapq.heappop(pair_counts_heap)
-            # Ensure that pair is still in pair_counts since it could be stale.
-            if greatest_heap_element.pair not in pair_counts:
-                continue
+    with tqdm(
+        total=target_size - len(token_ids_by_bytes),
+        desc="Learning BPE merges",
+        unit="merge",
+        disable=not show_progress,
+    ) as progress:
+        while len(token_ids_by_bytes) < target_size:
+            most_frequent_pair = None
+            while len(pair_counts_heap):
+                greatest_heap_element = heapq.heappop(pair_counts_heap)
+                # Ensure that pair is still in pair_counts since it could be stale.
+                if greatest_heap_element.pair not in pair_counts:
+                    continue
 
-            # Ensure that the version of the pair is still current since it could be stale.
-            if (
-                greatest_heap_element.version
-                != pair_counts_version[greatest_heap_element.pair]
-            ):
-                continue
+                # Ensure that the version of the pair is still current since it could be stale.
+                if (
+                    greatest_heap_element.version
+                    != pair_counts_version[greatest_heap_element.pair]
+                ):
+                    continue
 
-            most_frequent_pair = greatest_heap_element.pair
-            break
+                most_frequent_pair = greatest_heap_element.pair
+                break
 
-        if most_frequent_pair is None or pair_counts[most_frequent_pair] <= 0:
-            break
-        token_ids_by_bytes[most_frequent_pair[0] + most_frequent_pair[1]] = len(
-            token_ids_by_bytes
-        )
+            if most_frequent_pair is None or pair_counts[most_frequent_pair] <= 0:
+                break
+            token_ids_by_bytes[most_frequent_pair[0] + most_frequent_pair[1]] = len(
+                token_ids_by_bytes
+            )
 
-        update_tables_after_merge(
-            pair_counts=pair_counts,
-            merged_tokens=most_frequent_pair,
-            frequency_table=frequency_table,
-            pair_to_pretokens=pair_to_pretokens,
-            pair_counts_heap=pair_counts_heap,
-            pair_counts_version=pair_counts_version,
-            token_ids_by_bytes=token_ids_by_bytes,
-        )
+            update_tables_after_merge(
+                pair_counts=pair_counts,
+                merged_tokens=most_frequent_pair,
+                frequency_table=frequency_table,
+                pair_to_pretokens=pair_to_pretokens,
+                pair_counts_heap=pair_counts_heap,
+                pair_counts_version=pair_counts_version,
+                token_ids_by_bytes=token_ids_by_bytes,
+            )
 
-        # The merge replaced every occurrence of this pair.
-        del pair_counts[most_frequent_pair]
+            # The merge replaced every occurrence of this pair.
+            del pair_counts[most_frequent_pair]
+            progress.update(1)
 
     return token_ids_by_bytes
 
@@ -339,7 +352,9 @@ class BPETokenizerTrainer:
             ):
                 break
 
-    def train(self, documents: Iterable[str]) -> tiktoken.Encoding:
+    def train(
+        self, documents: Iterable[str], *, show_progress: bool = False
+    ) -> tiktoken.Encoding:
         """Train on raw documents in their input order."""
         target_size = self.config.vocab_size - len(self.config.special_tokens)
         if target_size < 256:
@@ -352,6 +367,7 @@ class BPETokenizerTrainer:
             self.config.pattern,
             target_size,
             self.config.num_workers,
+            show_progress=show_progress,
         )
         return tiktoken.Encoding(
             name="python_bpe",
